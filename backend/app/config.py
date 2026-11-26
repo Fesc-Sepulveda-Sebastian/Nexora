@@ -27,10 +27,17 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
 
+    # Canonical SQLite path ensuring same DB regardless of current working directory
+    _default_sqlite_path = (
+        "/tmp/nexora.db"
+        if os.getenv("VERCEL")
+        else os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "nexora.db")).replace("\\", "/")
+    )
+
     # Database - Default to SQLite for zero-config local run, easily switchable to PostgreSQL
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL",
-        "sqlite:///./nexora.db",
+        f"sqlite:///{_default_sqlite_path}",
     )
 
     # MongoDB for immutable metrics snapshots

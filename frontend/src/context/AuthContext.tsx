@@ -38,8 +38,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const login = async (email: string, password: string) => {
     // RNF-21 / H13: Purge any previous user's local IndexedDB & SW cache before switching account
-    await indexDB.purgeAllLocalData();
-    await purgeServiceWorkerCache();
+    try {
+      await indexDB.purgeAllLocalData();
+    } catch (e) {
+      console.warn('[Auth] No critical: Error al limpiar almacenamiento local indexDB:', e);
+    }
+    try {
+      await purgeServiceWorkerCache();
+    } catch (e) {
+      console.warn('[Auth] No critical: Error al limpiar ServiceWorker cache:', e);
+    }
 
     const { data } = await api.request<any>('/auth/login', {
       method: 'POST',

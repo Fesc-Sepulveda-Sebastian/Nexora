@@ -1,4 +1,5 @@
 import logging
+import os
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 from app.config import settings
@@ -7,14 +8,32 @@ logger = logging.getLogger(__name__)
 
 # SQLAlchemy setup (PostgreSQL / SQLite fallback)
 connect_args = {}
-if settings.DATABASE_URL.startswith("sqlite"):
+db_url = settings.DATABASE_URL
+if db_url.startswith("sqlite"):
     connect_args = {"check_same_thread": False}
 
-engine = create_engine(
-    settings.DATABASE_URL,
-    connect_args=connect_args,
-    pool_pre_ping=True
-)
+try:
+    engine = create_engine(
+        db_url,
+        connect_args=connect_args,
+        pool_pre_ping=True
+    )
+    if not db_url.startswith("sqlite"):
+        with engine.connect() as conn:
+            pass
+except Exception as e:
+    logger.warning(f"Could not connect to configured DATABASE_URL ({db_url}): {e}. Falling back to SQLite.")
+    fallback_path = (
+        "/tmp/nexora.db"
+        if os.getenv("VERCEL")
+        else os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "nexora.db")).replace("\\", "/")
+    )
+    fallback_url = f"sqlite:///{fallback_path}"
+    engine = create_engine(
+        fallback_url,
+        connect_args={"check_same_thread": False},
+        pool_pre_ping=True
+    )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()

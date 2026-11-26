@@ -20,6 +20,11 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     logger.info("Initializing database schema...")
     init_db()
+    try:
+        from app.seed_data import seed
+        seed()
+    except Exception as e:
+        logger.warning(f"Initial seed execution check: {e}")
     logger.info("Nexora Backend MVP (Fase 1) initialized.")
     yield
     logger.info("Nexora Backend shutting down.")
@@ -35,6 +40,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.BACKEND_CORS_ORIGINS,
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?|https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

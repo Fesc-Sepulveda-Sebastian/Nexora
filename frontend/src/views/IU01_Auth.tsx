@@ -52,14 +52,49 @@ export const IU01_Auth: React.FC<IU01AuthProps> = ({ onSuccess }) => {
     }
   };
 
-  const setDemoCredentials = (demoRole: 'brand' | 'creator') => {
+  const handleQuickDemoLogin = async (demoRole: 'brand' | 'creator' | 'admin') => {
     setIsRegister(false);
+    setErrorMsg(null);
+    let demoEmail = '';
+    let demoPass = '';
+
+    if (demoRole === 'brand') {
+      demoEmail = 'marca@cucutagourmet.com';
+      demoPass = 'BrandPass123!';
+    } else if (demoRole === 'creator') {
+      demoEmail = 'sofia@cucutafoodie.com';
+      demoPass = 'CreatorPass123!';
+    } else {
+      demoEmail = 'admin@nexora.co';
+      demoPass = 'AdminPass123!';
+    }
+
+    setEmail(demoEmail);
+    setPassword(demoPass);
+    setLoading(true);
+
+    try {
+      await login(demoEmail, demoPass);
+      onSuccess();
+    } catch (e: any) {
+      setErrorMsg(e.message || 'Error al iniciar sesión con la cuenta demo. Verifique que el backend esté en ejecución.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const setDemoCredentials = (demoRole: 'brand' | 'creator' | 'admin') => {
+    setIsRegister(false);
+    setErrorMsg(null);
     if (demoRole === 'brand') {
       setEmail('marca@cucutagourmet.com');
       setPassword('BrandPass123!');
-    } else {
+    } else if (demoRole === 'creator') {
       setEmail('sofia@cucutafoodie.com');
       setPassword('CreatorPass123!');
+    } else {
+      setEmail('admin@nexora.co');
+      setPassword('AdminPass123!');
     }
   };
 
@@ -85,22 +120,32 @@ export const IU01_Auth: React.FC<IU01AuthProps> = ({ onSuccess }) => {
         {/* Demo Fast Logins for Testing */}
         <div className="mb-5 p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-xs">
           <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block mb-2">
-            Credenciales Demo Rápidas:
+            Acceso Rápido Demo (1-Click):
           </span>
-          <div className="flex gap-2">
+          <div className="grid grid-cols-3 gap-1.5">
             <button
               type="button"
-              onClick={() => setDemoCredentials('brand')}
-              className="flex-1 py-1.5 px-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-[11px] font-medium"
+              disabled={loading}
+              onClick={() => handleQuickDemoLogin('brand')}
+              className="py-1.5 px-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 rounded-lg text-[11px] font-medium transition-colors"
             >
               Marca Demo
             </button>
             <button
               type="button"
-              onClick={() => setDemoCredentials('creator')}
-              className="flex-1 py-1.5 px-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-[11px] font-medium"
+              disabled={loading}
+              onClick={() => handleQuickDemoLogin('creator')}
+              className="py-1.5 px-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 rounded-lg text-[11px] font-medium transition-colors"
             >
               Creador Demo
+            </button>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => handleQuickDemoLogin('admin')}
+              className="py-1.5 px-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-purple-300 rounded-lg text-[11px] font-medium transition-colors"
+            >
+              Admin Demo
             </button>
           </div>
         </div>
