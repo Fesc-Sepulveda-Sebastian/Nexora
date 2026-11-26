@@ -29,20 +29,22 @@ export const IU01_Auth: React.FC<IU01AuthProps> = ({ onSuccess }) => {
       return;
     }
 
+    const cleanEmail = email.trim().toLowerCase();
+
     setLoading(true);
     try {
       if (isRegister) {
         await register({
-          email,
+          email: cleanEmail,
           password,
-          display_name: displayName,
+          display_name: displayName.trim(),
           role,
           location_declared: locationDeclared,
           niche,
           terms_accepted: termsAccepted
         });
       } else {
-        await login(email, password);
+        await login(cleanEmail, password);
       }
       onSuccess();
     } catch (e: any) {

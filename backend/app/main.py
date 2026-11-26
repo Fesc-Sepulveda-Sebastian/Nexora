@@ -36,6 +36,14 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+# Serverless & non-lifespan fallback DB init
+try:
+    init_db()
+    from app.seed_data import seed
+    seed()
+except Exception as e:
+    logger.warning(f"Fallback init_db/seed: {e}")
+
 # CORS Configuration
 app.add_middleware(
     CORSMiddleware,

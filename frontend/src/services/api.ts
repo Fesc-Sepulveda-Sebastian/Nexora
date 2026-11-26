@@ -2,7 +2,8 @@ const API_BASE_URL =
   import.meta.env.VITE_API_URL || '/api/v1';
 
 class ApiClient {
-  private token: string | null = null;
+  private token: string | null =
+    typeof window !== 'undefined' ? localStorage.getItem('nexora_token') : null;
 
   getApiOrigin(): string {
     if (API_BASE_URL.startsWith('http://') || API_BASE_URL.startsWith('https://')) {
@@ -27,9 +28,19 @@ class ApiClient {
 
   setToken(token: string | null) {
     this.token = token;
+    if (typeof window !== 'undefined') {
+      if (token) {
+        localStorage.setItem('nexora_token', token);
+      } else {
+        localStorage.removeItem('nexora_token');
+      }
+    }
   }
 
   getToken(): string | null {
+    if (!this.token && typeof window !== 'undefined') {
+      this.token = localStorage.getItem('nexora_token');
+    }
     return this.token;
   }
 
@@ -51,8 +62,9 @@ class ApiClient {
       ...headers,
     };
 
-    if (this.token) {
-      requestHeaders['Authorization'] = `Bearer ${this.token}`;
+    const activeToken = this.getToken();
+    if (activeToken) {
+      requestHeaders['Authorization'] = `Bearer ${activeToken}`;
     }
 
     if (idempotencyKey) {
@@ -69,6 +81,11 @@ class ApiClient {
     }
 
     const response = await fetch(`${API_BASE_URL}${endpoint}`, config);
+
+    // Auto-clear invalid token on unauthorized API requests
+    if (response.status === 401 && endpoint !== '/auth/login') {
+      this.setToken(null);
+    }
 
     // Handle HTTP 409 Conflict (Optimistic Concurrency / Offline draft conflict)
     if (response.status === 409) {

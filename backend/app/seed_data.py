@@ -20,6 +20,24 @@ def seed():
         # Check if already seeded
         existing_admin = db.query(User).filter(User.email == "admin@nexora.co").first()
         if existing_admin:
+            # Verify demo passwords match and update if necessary
+            from app.core.security import verify_password
+            from sqlalchemy import func
+            demo_credentials = {
+                "admin@nexora.co": "AdminPass123!",
+                "marca@cucutagourmet.com": "BrandPass123!",
+                "sofia@cucutafoodie.com": "CreatorPass123!",
+                "carlos@cucutafit.com": "CreatorPass123!",
+            }
+            updated = False
+            for email, pwd in demo_credentials.items():
+                u = db.query(User).filter(func.lower(User.email) == email.lower()).first()
+                if u and not verify_password(pwd, u.hashed_password):
+                    u.hashed_password = get_password_hash(pwd)
+                    updated = True
+            if updated:
+                db.commit()
+                logger.info("Demo account passwords refreshed to expected values.")
             logger.info("Database already seeded. Skipping.")
             return
 

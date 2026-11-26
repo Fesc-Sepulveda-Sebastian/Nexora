@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Header
 from sqlalchemy.orm import Session
+from sqlalchemy import func
 from app.database import get_db
 from app.models.user import User, Profile, OAuthConsent, UserRole
 from app.schemas.user import UserCreate, PublicUserRole, UserLogin, TokenResponse, UserOut, OAuthConsentOut
@@ -35,8 +36,10 @@ def register(
             detail="Debe aceptar los Términos y Condiciones para crear una cuenta."
         )
 
-    # Check email duplicate
-    existing = db.query(User).filter(User.email == user_in.email).first()
+    clean_email = user_in.email.strip().lower()
+
+    # Check email duplicate (case-insensitive)
+    existing = db.query(User).filter(func.lower(User.email) == clean_email).first()
     if existing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -45,7 +48,7 @@ def register(
 
     hashed_pw = get_password_hash(user_in.password)
     user = User(
-        email=user_in.email,
+        email=clean_email,
         hashed_password=hashed_pw,
         role=user_in.role.value,
         is_active=True
@@ -102,7 +105,8 @@ def login(
         headers={"WWW-Authenticate": "Bearer"}
     )
 
-    user = db.query(User).filter(User.email == login_data.email).first()
+    login_email = login_data.email.strip().lower()
+    user = db.query(User).filter(func.lower(User.email) == login_email).first()
     if not user:
         raise generic_error
 
