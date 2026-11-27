@@ -50,57 +50,56 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Brand Logo */}
         <div 
-          onClick={() => onNavigate('marketplace')}
+          onClick={() => onNavigate(isAuthenticated ? 'marketplace' : 'landing')}
           className="flex items-center gap-2 cursor-pointer select-none group min-h-touch"
         >
           <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-600 via-indigo-500 to-purple-500 flex items-center justify-center shadow-lg shadow-brand-500/25 group-hover:scale-105 transition-transform">
             <Flame className="w-6 h-6 text-white" />
           </div>
           <div>
-            <span className="text-xl font-extrabold tracking-tight text-white flex items-center gap-1">
+            <span className="text-xl font-extrabold tracking-tight text-white">
               NEXORA
-              <span className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded bg-brand-500/20 text-brand-300 border border-brand-500/30">
-                MVP FASE 1
-              </span>
             </span>
           </div>
         </div>
 
         {/* Desktop Navigation Links (> 1024px) */}
-        <nav className="hidden lg:flex items-center gap-1">
-          <button
-            onClick={() => onNavigate('marketplace')}
-            className={`px-4 py-2 rounded-lg text-sm font-medium min-h-touch transition-colors ${
-              currentView === 'marketplace' ? 'bg-brand-600 text-white' : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-            }`}
-          >
-            Marketplace
-          </button>
-          <button
-            onClick={() => onNavigate('create_campaign')}
-            className={`px-4 py-2 rounded-lg text-sm font-medium min-h-touch transition-colors ${
-              currentView === 'create_campaign' ? 'bg-brand-600 text-white' : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-            }`}
-          >
-            Crear Campaña
-          </button>
-          <button
-            onClick={() => onNavigate('collaboration')}
-            className={`px-4 py-2 rounded-lg text-sm font-medium min-h-touch transition-colors ${
-              currentView === 'collaboration' ? 'bg-brand-600 text-white' : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-            }`}
-          >
-            Espacio de Colaboración
-          </button>
-          <button
-            onClick={() => onNavigate('mediakit')}
-            className={`px-4 py-2 rounded-lg text-sm font-medium min-h-touch transition-colors ${
-              currentView === 'mediakit' ? 'bg-brand-600 text-white' : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
-            }`}
-          >
-            Media Kit Dinámico
-          </button>
-        </nav>
+        {isAuthenticated && (
+          <nav className="hidden lg:flex items-center gap-1">
+            <button
+              onClick={() => onNavigate('marketplace')}
+              className={`px-4 py-2 rounded-lg text-sm font-medium min-h-touch transition-colors ${
+                currentView === 'marketplace' ? 'bg-brand-600 text-white' : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              Marketplace
+            </button>
+            <button
+              onClick={() => onNavigate('create_campaign')}
+              className={`px-4 py-2 rounded-lg text-sm font-medium min-h-touch transition-colors ${
+                currentView === 'create_campaign' ? 'bg-brand-600 text-white' : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              Crear Campaña
+            </button>
+            <button
+              onClick={() => onNavigate('collaboration')}
+              className={`px-4 py-2 rounded-lg text-sm font-medium min-h-touch transition-colors ${
+                currentView === 'collaboration' ? 'bg-brand-600 text-white' : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              Espacio de Colaboración
+            </button>
+            <button
+              onClick={() => onNavigate('mediakit')}
+              className={`px-4 py-2 rounded-lg text-sm font-medium min-h-touch transition-colors ${
+                currentView === 'mediakit' ? 'bg-brand-600 text-white' : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+              }`}
+            >
+              Media Kit Dinámico
+            </button>
+          </nav>
+        )}
 
         {/* Right side status & user badge */}
         <div className="flex items-center gap-3">

@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { OfflineSyncProvider } from './context/OfflineSyncContext';
 import { Navbar } from './components/common/Navbar';
 import { BottomNav } from './components/common/BottomNav';
 import { OfflineBanner } from './components/common/OfflineBanner';
 import { ConflictResolutionModal } from './components/common/ConflictResolutionModal';
 
+import { IU00_Landing } from './views/IU00_Landing';
 import { IU01_Auth } from './views/IU01_Auth';
 import { IU02_Marketplace } from './views/IU02_Marketplace';
 import { IU03_MediaKit } from './views/IU03_MediaKit';
@@ -14,6 +15,7 @@ import { IU05_CampaignDetail } from './views/IU05_CampaignDetail';
 import { IU06_Collaboration } from './views/IU06_Collaboration';
 
 const VALID_VIEWS = new Set([
+  'landing',
   'auth',
   'marketplace',
   'mediakit',
@@ -23,10 +25,11 @@ const VALID_VIEWS = new Set([
 ]);
 
 const MainApp: React.FC = () => {
+  const { isAuthenticated } = useAuth();
   const [currentView, setCurrentView] = useState<string>(() => {
-    if (typeof window === 'undefined') return 'marketplace';
+    if (typeof window === 'undefined') return 'landing';
     const saved = sessionStorage.getItem('nexora_current_view');
-    return saved && VALID_VIEWS.has(saved) ? saved : 'marketplace';
+    return saved && VALID_VIEWS.has(saved) ? saved : 'landing';
   });
   const [selectedCreatorId, setSelectedCreatorId] = useState<string | undefined>(() =>
     typeof window !== 'undefined' ? sessionStorage.getItem('nexora_selected_creator') || undefined : undefined
@@ -81,6 +84,10 @@ const MainApp: React.FC = () => {
 
       {/* Main Content Area */}
       <main className="flex-1">
+        {currentView === 'landing' && (
+          <IU00_Landing onStartAuth={() => setCurrentView('auth')} />
+        )}
+
         {currentView === 'auth' && (
           <IU01_Auth onSuccess={() => setCurrentView('marketplace')} />
         )}
@@ -123,8 +130,8 @@ const MainApp: React.FC = () => {
         )}
       </main>
 
-      {/* Mobile Bottom Navigation (< 768px with touch targets >= 44x44px) */}
-      <BottomNav currentView={currentView} onNavigate={setCurrentView} />
+      {/* Mobile Bottom Navigation (< 768px with touch targets >= 44x44px, only when logged in) */}
+      {isAuthenticated && <BottomNav currentView={currentView} onNavigate={setCurrentView} />}
 
       {/* HTTP 409 Version Conflict Modal (RF-31, RNF-14) */}
       <ConflictResolutionModal />
