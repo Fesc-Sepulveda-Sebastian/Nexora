@@ -135,3 +135,79 @@ def test_campana_serialization_to_dict_and_from_dict():
     assert recuperada.codigo == "CMP_SER"
     assert recuperada.presupuesto == 2500.0
     assert recuperada.calcular_comision() == 125.0
+
+
+def test_persistencia_guardar_y_cargar_campanas(tmp_path):
+    from app.domain.persistencia import guardar_campanas_archivo, cargar_campanas_archivo
+
+    archivo_prueba = tmp_path / "catalogo_test.json"
+    c1 = Campana("CMP01", "Gamer Pro", "Gaming", 1200.0, 5000, "Activa")
+    c2 = CampanaPremium("CMP02", "Moda VIP", "Moda", 3000.0, 15000, "Activa", soporte_dedicado=True)
+
+    # 1. Guardar con with open(..., encoding="utf-8")
+    guardados = guardar_campanas_archivo([c1, c2], archivo_prueba)
+    assert guardados == 2
+    assert archivo_prueba.exists()
+
+    # 2. Cargar y verificar integridad y polimorfismo
+    cargadas = cargar_campanas_archivo(archivo_prueba)
+    assert len(cargadas) == 2
+
+    assert isinstance(cargadas[0], Campana)
+    assert not isinstance(cargadas[0], CampanaPremium)
+    assert cargadas[0].codigo == "CMP01"
+    assert cargadas[0].calcular_comision() == 120.0
+
+    assert isinstance(cargadas[1], CampanaPremium)
+    assert cargadas[1].codigo == "CMP02"
+    assert cargadas[1].calcular_comision() == 150.0  # 5% preferencial
+    assert cargadas[1].soporte_dedicado is True
+
+
+def test_persistencia_archivo_inexistente_filenotfounderror(tmp_path):
+    from app.domain.persistencia import cargar_campanas_archivo
+
+    archivo_inexistente = tmp_path / "no_existe_archivo.json"
+    # Debe capturar FileNotFoundError y retornar lista vacía sin romper el flujo
+    resultado = cargar_campanas_archivo(archivo_inexistente)
+    assert resultado == []
+
+
+def test_persistencia_archivo_vacio(tmp_path):
+    from app.domain.persistencia import cargar_campanas_archivo
+
+    archivo_vacio = tmp_path / "vacio.json"
+    archivo_vacio.write_text("   ", encoding="utf-8")
+    resultado = cargar_campanas_archivo(archivo_vacio)
+    assert resultado == []
+
+
+def test_persistencia_archivo_corrupto(tmp_path):
+    from app.domain.persistencia import cargar_campanas_archivo
+
+    archivo_corrupto = tmp_path / "corrupto.json"
+    archivo_corrupto.write_text("{ esto no es json valido", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Error de formato al leer archivo plano"):
+        cargar_campanas_archivo(archivo_corrupto)
+
+
+def test_persistencia_lineas_texto_plano(tmp_path):
+    from app.domain.persistencia import guardar_lineas_texto, leer_lineas_texto
+
+    archivo_log = tmp_path / "logs" / "auditoria.txt"
+    lineas = [
+        "LOG_01: Inicio de sesión usuario demo",
+        "LOG_02: Campaña CMP01 publicada con éxito",
+        "LOG_03: Comisión calculada correctamente",
+    ]
+    escritas = guardar_lineas_texto(lineas, archivo_log)
+    assert escritas == 3
+    assert archivo_log.exists()
+
+    leidas = leer_lineas_texto(archivo_log)
+    assert leidas == lineas
+
+    # Archivo de texto inexistente
+    assert leer_lineas_texto(tmp_path / "inexistente.txt") == []
+
