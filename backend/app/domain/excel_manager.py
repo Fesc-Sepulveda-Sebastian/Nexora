@@ -12,9 +12,16 @@ import zipfile
 from pathlib import Path
 from typing import List, Optional, Sequence, Union
 
-import openpyxl
-from openpyxl.styles import Alignment, Font, PatternFill
-from openpyxl.utils.exceptions import InvalidFileException
+try:
+    import openpyxl
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils.exceptions import InvalidFileException
+except ImportError:
+    openpyxl = None
+    Alignment = None
+    Font = None
+    PatternFill = None
+    InvalidFileException = Exception
 
 from app.domain.models import Campana, CampanaPremium
 

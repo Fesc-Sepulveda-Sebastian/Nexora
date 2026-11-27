@@ -225,6 +225,13 @@ def login(
 
     login_email = login_data.email.strip().lower()
     user = db.query(User).filter(func.lower(User.email) == login_email).first()
+    if not user and (os.getenv("VERCEL") or "sqlite" in str(engine.url)):
+        try:
+            from app.seed_data import seed
+            seed()
+            user = db.query(User).filter(func.lower(User.email) == login_email).first()
+        except Exception:
+            pass
     if not user:
         user = _try_rehydrate_vercel_account(request, db, login_email)
     if not user:
