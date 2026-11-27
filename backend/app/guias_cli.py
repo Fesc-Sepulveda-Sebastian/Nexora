@@ -5,6 +5,8 @@ definidas en `app.domain.nexora_rules`.
 """
 
 from typing import Any, Callable, Dict, List, Optional, Sequence
+from app.domain.excel_manager import exportar_campanas_excel, importar_campanas_excel
+from app.domain.models import Campana, CampanaPremium
 from app.domain.nexora_rules import (
     CAMPANAS_MATRIZ_DEFAULT,
     DIAS_MATRIZ_DEFAULT,
@@ -27,6 +29,7 @@ from app.domain.nexora_rules import (
     ordenar_campanas,
     registrar_creador as _registrar_creador_puro,
 )
+from app.domain.persistencia import cargar_campanas_archivo, guardar_campanas_archivo
 
 # Estado en memoria para uso interactivo de consola
 _REGISTRO_CREADORES_VECTOR: List[List[Any]] = [
@@ -138,8 +141,8 @@ def ordenar_campanas_por_presupuesto(
 
 
 def mostrar_menu() -> None:
-    """Guía 06/10: Muestra el menú principal de consola."""
-    print("\n=== NEXORA · SISTEMA MODULAR DE GESTIÓN (GUÍAS 01–10) ===")
+    """Guía 06/10/11: Muestra el menú principal de consola ampliado."""
+    print("\n=== NEXORA · SISTEMA MODULAR DE GESTIÓN (GUÍAS 01–11) ===")
     print(f"Módulos: {', '.join(MODULOS)}")
     print(f"Plataformas: {', '.join(PLATAFORMAS)}")
     print("1. Mostrar catálogo completo y métricas")
@@ -149,11 +152,15 @@ def mostrar_menu() -> None:
     print("5. Registrar y analizar matriz 3x3 de rendimiento")
     print("6. Simular tarifa, engagement y descuento por volumen (>= 5 piezas)")
     print("7. Ejecutar matchmaking con filtro de infracciones")
+    print("8. Exportar catálogo a archivo Excel (.xlsx)")
+    print("9. Importar campañas desde archivo Excel (.xlsx)")
+    print("10. Guardar / Cargar catálogo en archivo plano permanente (.json)")
+    print("11. Demostración POO (fusión con '+', validación @property, y herencia Premium)")
     print("0. Salir")
 
 
 def iniciar_programa(input_fn: Callable[[str], str] = input) -> None:
-    """Guía 06/10: Ciclo `while` sostenido con salida segura en '0' y `break`."""
+    """Guía 06/10/11: Ciclo `while` sostenido con salida segura en '0' y `break`."""
     campanas = [dict(c) for c in _CATALOGO_CAMPANAS]
     creadores_dict = [
         {
@@ -213,6 +220,66 @@ def iniciar_programa(input_fn: Callable[[str], str] = input) -> None:
         elif opcion == "7":
             res_mm = emparejar_campanas_y_creadores(campanas, creadores_dict)
             print("Emparejamientos:", res_mm)
+        elif opcion == "8":
+            ruta_xlsx = input_fn("Ruta para exportar Excel (ej. catalogo.xlsx): ").strip() or "catalogo_nexora.xlsx"
+            try:
+                objetos_campana = [
+                    CampanaPremium.from_dict(c) if c.get("tipo") == "Premium" else Campana.from_dict(c)
+                    for c in campanas
+                ]
+                generada = exportar_campanas_excel(objetos_campana, ruta_xlsx)
+                print(f"Catálogo exportado exitosamente a Excel en: '{generada}'")
+            except Exception as exc:
+                print(f"Error al exportar a Excel: {exc}")
+        elif opcion == "9":
+            ruta_xlsx = input_fn("Ruta de archivo Excel a importar: ").strip() or "catalogo_nexora.xlsx"
+            try:
+                importadas = importar_campanas_excel(ruta_xlsx)
+                nuevos_registros = 0
+                for obj in importadas:
+                    c_dict = obj.to_dict()
+                    # Evitar duplicados por código
+                    if buscar_campana_por_codigo(campanas, obj.codigo) is None:
+                        campanas.append(c_dict)
+                        nuevos_registros += 1
+                print(f"Importación finalizada: {len(importadas)} leídas, {nuevos_registros} incorporadas al catálogo.")
+            except Exception as exc:
+                print(f"Error al importar desde Excel: {exc}")
+        elif opcion == "10":
+            modo = input_fn("¿Desea Guardar (g) o Cargar (c) archivo plano?: ").strip().lower()
+            ruta_plano = input_fn("Ruta archivo JSON (Enter para 'campanas_nexora.json'): ").strip() or "campanas_nexora.json"
+            if modo == "g":
+                try:
+                    objs = [
+                        CampanaPremium.from_dict(c) if c.get("tipo") == "Premium" else Campana.from_dict(c)
+                        for c in campanas
+                    ]
+                    cant = guardar_campanas_archivo(objs, ruta_plano)
+                    print(f"Se persistieron {cant} campañas correctamente en '{ruta_plano}'.")
+                except Exception as exc:
+                    print(f"Error al guardar archivo plano: {exc}")
+            else:
+                try:
+                    cargadas = cargar_campanas_archivo(ruta_plano)
+                    if cargadas:
+                        campanas = [c.to_dict() for c in cargadas]
+                        print(f"Se cargaron exitosamente {len(campanas)} campañas desde '{ruta_plano}'.")
+                    else:
+                        print("Archivo vacío o no encontrado. No se alteró el catálogo en memoria.")
+                except Exception as exc:
+                    print(f"Error al cargar archivo plano: {exc}")
+        elif opcion == "11":
+            print("\n--- DEMOSTRACIÓN DE PROGRAMACIÓN ORIENTADA A OBJETOS (GUÍA 11) ---")
+            c1 = Campana("CMP_D01", "Smartphone Launch", "Tecnología", 2000.0, 8000, "Activa")
+            c2 = CampanaPremium("CMP_D02", "Moda Summer VIP", "Moda", 5000.0, 20000, "Activa", soporte_dedicado=True)
+            print("1. Objeto Base (Campana):", c1)
+            print(f"   Comisión Estándar 10%: ${c1.calcular_comision():.2f} USD | Total: ${c1.calcular_costo_total():.2f} USD")
+            print("2. Objeto Derivado (CampanaPremium):", c2)
+            print(f"   Comisión Preferencial 5%: ${c2.calcular_comision():.2f} USD | Total: ${c2.calcular_costo_total():.2f} USD")
+            print("3. Sobrescritura de Operador (+) -> Fusión de Campañas:")
+            fusion = c1 + Campana("CMP_D03", "Tech Review", "Tecnología", 1000.0, 5000, "Activa")
+            print("   Resultado de c1 + c3:", fusion)
+            print(f"   Presupuesto consolidado: ${fusion.presupuesto:.2f} USD")
         else:
             print("Opción inválida. Intente nuevamente.")
 

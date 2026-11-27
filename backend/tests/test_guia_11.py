@@ -263,3 +263,51 @@ def test_excel_importar_archivo_invalido(tmp_path):
         importar_campanas_excel(archivo_falso)
 
 
+def test_programa_nexora_unified_entrypoint():
+    import programa_NEXORA
+
+    for symbol in programa_NEXORA.__all__:
+        assert hasattr(programa_NEXORA, symbol), f"Símbolo faltante en programa_NEXORA: {symbol}"
+
+
+def test_guias_cli_guia_11_menu_and_actions(tmp_path, capsys):
+    from app.guias_cli import iniciar_programa
+
+    ruta_excel = str(tmp_path / "cli_catalogo.xlsx")
+    ruta_json = str(tmp_path / "cli_catalogo.json")
+
+    # Secuencia de entradas:
+    # 8 -> exportar Excel (ruta_excel)
+    # 9 -> importar Excel (ruta_excel)
+    # 10 -> 'g' (guardar plano), ruta_json
+    # 10 -> 'c' (cargar plano), ruta_json
+    # 11 -> demostración POO
+    # 0 -> salir
+    respuestas = [
+        "8", ruta_excel,
+        "9", ruta_excel,
+        "10", "g", ruta_json,
+        "10", "c", ruta_json,
+        "11",
+        "0",
+    ]
+    respuestas_iter = iter(respuestas)
+
+    def mock_input(prompt: str = "") -> str:
+        try:
+            return next(respuestas_iter)
+        except StopIteration:
+            return "0"
+
+    iniciar_programa(input_fn=mock_input)
+
+    captured = capsys.readouterr().out
+    assert "Catálogo exportado exitosamente a Excel" in captured
+    assert "Importación finalizada" in captured
+    assert "Se persistieron" in captured
+    assert "Se cargaron exitosamente" in captured
+    assert "DEMOSTRACIÓN DE PROGRAMACIÓN ORIENTADA A OBJETOS" in captured
+    assert "Saliendo del sistema NEXORA..." in captured
+
+
+
