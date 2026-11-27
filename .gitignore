@@ -30,6 +30,16 @@ frontend/dist/
 dist/
 *.tsbuildinfo
 
+# Coverage & Test Reports
+.coverage
+htmlcov/
+backend/htmlcov/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+playwright-report/
+test-results/
+
 # Logs & OS
 *.log
 .DS_Store

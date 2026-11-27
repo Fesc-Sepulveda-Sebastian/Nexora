@@ -128,14 +128,39 @@ npm run dev
 
 ---
 
-## 🧪 6. Pruebas Automatizadas (Pytest)
+## 🧪 6. Stack Completo de Testing (Unitario, Integración y End-to-End)
 
-Se incluyen pruebas unitarias para validar las Reglas de Negocio inquebrantables:
+Nexora cuenta con un stack automatizado de 3 niveles para validar backend, frontend PWA/offline y flujos reales extremo a extremo en navegador:
+
+### 6.1 Pruebas Unitarias, Seguridad e Integración Backend (Pytest + Coverage)
 ```bash
 cd backend
-python -m pytest tests/
+python -m pytest --cov=app --cov-report=term-missing
 ```
-*Cobertura:* Validación RN-01 en publicación de campañas, cálculo de ROI bajo RN-04, rechazo de costos menores o iguales a cero y control de estados.
+*Cobertura (36 tests):* Reglas académicas y dominio (`test_guides_01_10.py`, `test_rules.py`), seguridad P0/P3 y WebSockets (`test_p0_security.py`, `test_p3_config.py`), persistencia de sesión y rehidratación (`test_auth_persistence.py`), pruebas unitarias puras de servicios (`test_unit_services.py`: Bcrypt/JWT, Storage HMAC/SHA-256, MetricsService, Recommender) y flujos completos de API/disputas/mensajería (`test_p1_flows.py`, `test_api_complete.py`, `test_p2_recommender.py`).
+
+### 6.2 Pruebas Unitarias y de Componentes Frontend (Vitest + Testing Library + fake-indexeddb)
+```bash
+cd frontend
+npm run test:unit        # Ejecuta la suite unitaria y de componentes
+npm run test:coverage    # Ejecuta con reporte de cobertura V8
+```
+*Cobertura (21 tests):* `ApiClient` (`api.test.ts`), `IndexedDB` + `SyncManager` y resolución de conflictos HTTP 409 (`indexdb_and_sync.test.ts`), `AuthContext` + `IU01_Auth` (`AuthContext_IU01.test.tsx`), `CampaignWizard`, `ConflictResolutionModal`, `ROICalculatorCard`, `EvidenceUploader` (SHA-256), `KPICard` (RN-03) y controles móviles (`Components.test.tsx`, `ExtraComponents.test.tsx`).
+
+### 6.3 Pruebas End-to-End en Navegador Real (Playwright + FastAPI + Vite)
+Playwright levanta automáticamente un backend FastAPI aislado con base de datos temporal limpia (puerto `8081`) junto con Vite (puerto `5174`) y ejecuta Chromium real sin mocks:
+```bash
+cd frontend
+npx playwright install chromium   # Solo la primera vez
+npm run test:e2e                  # Ejecuta las 7 pruebas E2E headless
+npm run test:e2e:ui               # Modo interactivo Playwright UI
+```
+*Flujos verificados (7 tests):* Errores de login inline y persistencia tras recarga, registro Habeas Data, flujo comercial completo (`Marca → Campaña → Postulación → Acuerdo → Evidencia SHA-256 → ROI RN-04 → Cierre → Calificación RN-05`), Media Kit DEMO/privacidad, modo offline real con sincronización Outbox y diseño móvil (`390x844`).
+
+### 6.4 Ejecutar Todo el Stack en Un Solo Comando
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run-all-tests.ps1
+```
 
 ---
 
