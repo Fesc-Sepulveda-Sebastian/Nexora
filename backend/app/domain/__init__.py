@@ -1,5 +1,6 @@
-"""Dominio puro e inmutable de reglas de negocio, entidades POO y persistencia NEXORA (Guías 01–11)."""
+"""Dominio puro e inmutable de reglas de negocio, entidades POO, persistencia y Excel NEXORA (Guías 01–11)."""
 
+from app.domain.excel_manager import exportar_campanas_excel, importar_campanas_excel
 from app.domain.models import Campana, CampanaPremium
 from app.domain.persistencia import (
     cargar_campanas_archivo,
@@ -15,4 +16,6 @@ __all__ = [
     "cargar_campanas_archivo",
     "guardar_lineas_texto",
     "leer_lineas_texto",
+    "exportar_campanas_excel",
+    "importar_campanas_excel",
 ]

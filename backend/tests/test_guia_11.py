@@ -9,6 +9,7 @@ Valida:
 - Sobrescritura de operadores dunder: `__str__`, `__eq__`, `__add__`.
 """
 
+from pathlib import Path
 import pytest
 from app.domain.models import Campana, CampanaPremium
 
@@ -210,4 +211,55 @@ def test_persistencia_lineas_texto_plano(tmp_path):
 
     # Archivo de texto inexistente
     assert leer_lineas_texto(tmp_path / "inexistente.txt") == []
+
+
+def test_excel_exportar_e_importar_campanas(tmp_path):
+    from app.domain.excel_manager import exportar_campanas_excel, importar_campanas_excel
+
+    archivo_xlsx = tmp_path / "reporte_campanas.xlsx"
+    c1 = Campana("CMP_EX01", "Campaña Excel Alfa", "Tecnología", 1500.0, 6000, "Activa")
+    c2 = CampanaPremium("CMP_EX02", "Campaña Excel Beta VIP", "Moda", 3500.0, 12000, "Activa")
+
+    # 1. Exportar a .xlsx con hoja.append y encabezados
+    ruta_generada = exportar_campanas_excel([c1, c2], archivo_xlsx)
+    assert Path(ruta_generada).exists()
+    assert Path(ruta_generada).stat().st_size > 0
+
+    # 2. Importar con load_workbook y reconstrucción activa
+    importadas = importar_campanas_excel(ruta_generada)
+    assert len(importadas) == 2
+
+    # Verificar primera campaña (Estándar)
+    assert isinstance(importadas[0], Campana)
+    assert not isinstance(importadas[0], CampanaPremium)
+    assert importadas[0].codigo == "CMP_EX01"
+    assert importadas[0].titulo == "Campaña Excel Alfa"
+    assert importadas[0].presupuesto == 1500.0
+    assert importadas[0].calcular_comision() == 150.0  # 10% estándar
+
+    # Verificar segunda campaña (Premium)
+    assert isinstance(importadas[1], CampanaPremium)
+    assert importadas[1].codigo == "CMP_EX02"
+    assert importadas[1].titulo == "Campaña Excel Beta VIP"
+    assert importadas[1].presupuesto == 3500.0
+    assert importadas[1].calcular_comision() == 175.0  # 5% preferencial
+
+
+def test_excel_importar_archivo_inexistente_filenotfounderror(tmp_path):
+    from app.domain.excel_manager import importar_campanas_excel
+
+    archivo_no_existe = tmp_path / "no_existe.xlsx"
+    with pytest.raises(FileNotFoundError, match="El archivo Excel no existe"):
+        importar_campanas_excel(archivo_no_existe)
+
+
+def test_excel_importar_archivo_invalido(tmp_path):
+    from app.domain.excel_manager import importar_campanas_excel
+
+    archivo_falso = tmp_path / "falso.xlsx"
+    archivo_falso.write_text("este contenido no es un zip/xlsx", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="El archivo no es un libro de Excel válido"):
+        importar_campanas_excel(archivo_falso)
+
 
