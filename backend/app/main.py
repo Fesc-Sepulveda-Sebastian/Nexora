@@ -44,7 +44,10 @@ try:
 except Exception as e:
     logger.warning(f"Fallback init_db/seed: {e}")
 
-# CORS Configuration
+# Traceability & Correlation ID Middleware (RNF-11)
+app.add_middleware(CorrelationIdMiddleware)
+
+# CORS Configuration (Outermost middleware to ensure all responses receive CORS headers)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.BACKEND_CORS_ORIGINS,
@@ -54,9 +57,6 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["X-Correlation-ID"]
 )
-
-# Traceability & Correlation ID Middleware (RNF-11)
-app.add_middleware(CorrelationIdMiddleware)
 
 # Mount API v1 Routers
 app.include_router(api_router, prefix=settings.API_V1_STR)

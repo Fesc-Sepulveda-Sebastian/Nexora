@@ -6,11 +6,35 @@ import { Flame, Cloud, CloudOff, RefreshCw, AlertCircle, CheckCircle, LogOut } f
 interface NavbarProps {
   currentView: string;
   onNavigate: (view: string) => void;
+  onLogout?: () => Promise<void> | void;
+  onOpenMyProfile?: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
+export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate, onLogout, onOpenMyProfile }) => {
   const { user, isAuthenticated, logout } = useAuth();
   const { isOnline, syncStatus, triggerSync } = useOfflineSync();
+
+  const handleLogout = async () => {
+    onNavigate('landing');
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('nexora_current_view');
+      sessionStorage.removeItem('nexora_selected_creator');
+      sessionStorage.removeItem('nexora_selected_campaign');
+    }
+    if (onLogout) {
+      await onLogout();
+    } else {
+      await logout();
+    }
+  };
+
+  const handleProfileClick = () => {
+    if (onOpenMyProfile) {
+      onOpenMyProfile();
+    } else {
+      onNavigate('mediakit');
+    }
+  };
 
   const getSyncBadge = () => {
     switch (syncStatus) {
@@ -91,7 +115,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
               Espacio de Colaboración
             </button>
             <button
-              onClick={() => onNavigate('mediakit')}
+              onClick={handleProfileClick}
               className={`px-4 py-2 rounded-lg text-sm font-medium min-h-touch transition-colors ${
                 currentView === 'mediakit' ? 'bg-brand-600 text-white' : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
               }`}
@@ -110,7 +134,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
           {isAuthenticated ? (
             <div className="flex items-center gap-2">
               <button
-                onClick={() => onNavigate('mediakit')}
+                onClick={handleProfileClick}
                 className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-slate-200 text-xs font-medium hover:border-brand-500/50 transition-colors min-h-touch"
               >
                 <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -118,7 +142,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, onNavigate }) => {
                 <span className="text-[10px] text-slate-400 uppercase font-semibold">({user?.role})</span>
               </button>
               <button
-                onClick={logout}
+                onClick={handleLogout}
                 title="Cerrar Sesión (RNF-21 purga caché)"
                 className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/20 transition-colors min-h-touch min-w-touch flex items-center justify-center"
                 aria-label="Cerrar sesión"

@@ -179,4 +179,41 @@ describe('Core UI Components Integration', () => {
     await user.click(screen.getByRole('button', { name: /Iniciar Sesión/i }));
     expect(onNavigate).toHaveBeenCalledWith('auth');
   });
+
+  it('Navbar triggers onLogout and immediate landing redirection when logging out', async () => {
+    const user = userEvent.setup();
+    const onNavigate = vi.fn();
+    const onLogout = vi.fn();
+
+    // Mock authenticated user session with valid unexpired JWT
+    const futureExp = Math.floor(Date.now() / 1000) + 3600;
+    const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+    const payload = btoa(JSON.stringify({ sub: 'usr-demo-1', exp: futureExp }));
+    const validJwt = `${header}.${payload}.signature`;
+
+    localStorage.setItem('nexora_token', validJwt);
+    localStorage.setItem('nexora_user_cache', JSON.stringify({
+      id: 'usr-demo-1',
+      email: 'sofia@cucutafoodie.com',
+      role: 'creador',
+      profile: { display_name: 'Sofía Castro' }
+    }));
+
+    render(
+      <AuthProvider>
+        <OfflineSyncProvider>
+          <Navbar currentView="mediakit" onNavigate={onNavigate} onLogout={onLogout} />
+        </OfflineSyncProvider>
+      </AuthProvider>
+    );
+
+    const logoutBtn = await screen.findByRole('button', { name: /Cerrar sesión/i });
+    expect(logoutBtn).toBeInTheDocument();
+
+    await user.click(logoutBtn);
+    expect(onNavigate).toHaveBeenCalledWith('landing');
+    expect(onLogout).toHaveBeenCalledTimes(1);
+
+    localStorage.clear();
+  });
 });

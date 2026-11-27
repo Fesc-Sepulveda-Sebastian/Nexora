@@ -20,9 +20,13 @@ class CorrelationIdMiddleware(BaseHTTPMiddleware):
         correlation_id = request.headers.get("X-Correlation-ID") or str(uuid.uuid4())
         request.state.correlation_id = correlation_id
         
-        response: Response = await call_next(request)
-        response.headers["X-Correlation-ID"] = correlation_id
-        return response
+        try:
+            response: Response = await call_next(request)
+            response.headers["X-Correlation-ID"] = correlation_id
+            return response
+        except Exception as exc:
+            logger.error(f"[CorrelationIdMiddleware] Error processing request {request.url.path}: {exc}")
+            raise
 
 def record_audit_log(
     db: Session,

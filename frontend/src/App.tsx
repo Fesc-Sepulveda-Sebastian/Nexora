@@ -25,12 +25,19 @@ const VALID_VIEWS = new Set([
 ]);
 
 const MainApp: React.FC = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, logout } = useAuth();
+
+  // Strict Initial View Initialization: Unauthenticated visitors MUST always land on 'landing'
   const [currentView, setCurrentView] = useState<string>(() => {
     if (typeof window === 'undefined') return 'landing';
+    const hasToken = Boolean(
+      localStorage.getItem('nexora_token') || sessionStorage.getItem('nexora_token')
+    );
+    if (!hasToken) return 'landing';
     const saved = sessionStorage.getItem('nexora_current_view');
     return saved && VALID_VIEWS.has(saved) ? saved : 'landing';
   });
+
   const [selectedCreatorId, setSelectedCreatorId] = useState<string | undefined>(() =>
     typeof window !== 'undefined' ? sessionStorage.getItem('nexora_selected_creator') || undefined : undefined
   );
@@ -38,11 +45,27 @@ const MainApp: React.FC = () => {
     typeof window !== 'undefined' ? sessionStorage.getItem('nexora_selected_campaign') || undefined : undefined
   );
 
+  // Routing Middleware / Route Guard:
+  // Strictly protects all private views (marketplace, mediakit, create_campaign, collaboration, etc.)
+  // When unauthenticated, forces the app immediately to 'landing' (or 'auth' if intentionally opened).
   useEffect(() => {
-    if (typeof window !== 'undefined') {
+    if (!isAuthenticated && currentView !== 'landing' && currentView !== 'auth') {
+      setCurrentView('landing');
+      setSelectedCreatorId(undefined);
+      setSelectedCampaignId(undefined);
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('nexora_current_view');
+        sessionStorage.removeItem('nexora_selected_creator');
+        sessionStorage.removeItem('nexora_selected_campaign');
+      }
+    }
+  }, [isAuthenticated, currentView]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && isAuthenticated) {
       sessionStorage.setItem('nexora_current_view', currentView);
     }
-  }, [currentView]);
+  }, [currentView, isAuthenticated]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -74,25 +97,56 @@ const MainApp: React.FC = () => {
     setCurrentView('campaign_detail');
   };
 
+  // Dedicated handler to view own personal panel / Media Kit
+  const handleOpenMyProfile = () => {
+    setSelectedCreatorId(undefined);
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('nexora_selected_creator');
+    }
+    setCurrentView('mediakit');
+  };
+
+  // Immediate Logout: clears view, removes session items, and de-authenticates immediately
+  const handleLogout = async () => {
+    setCurrentView('landing');
+    setSelectedCreatorId(undefined);
+    setSelectedCampaignId(undefined);
+    if (typeof window !== 'undefined') {
+      sessionStorage.removeItem('nexora_current_view');
+      sessionStorage.removeItem('nexora_selected_creator');
+      sessionStorage.removeItem('nexora_selected_campaign');
+    }
+    await logout();
+  };
+
+  // Protected View Resolution (Middleware Guard layer):
+  // Ensures unauthenticated users never render internal panels
+  const activeView = !isAuthenticated && currentView !== 'auth' ? 'landing' : currentView;
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-brand-500 selection:text-white">
       {/* Offline Alert Banner (RF-20 / RNF-02) */}
       <OfflineBanner />
 
       {/* Responsive Top Navbar */}
-      <Navbar currentView={currentView} onNavigate={setCurrentView} />
+      <Navbar
+        currentView={activeView}
+        onNavigate={setCurrentView}
+        onLogout={handleLogout}
+        onOpenMyProfile={handleOpenMyProfile}
+      />
 
-      {/* Main Content Area */}
+      {/* Main Content Area guarded by Middleware */}
       <main className="flex-1">
-        {currentView === 'landing' && (
+        {activeView === 'landing' && (
           <IU00_Landing onStartAuth={() => setCurrentView('auth')} />
         )}
 
-        {currentView === 'auth' && (
+        {activeView === 'auth' && (
           <IU01_Auth onSuccess={() => setCurrentView('marketplace')} />
         )}
 
-        {currentView === 'marketplace' && (
+        {activeView === 'marketplace' && (
           <IU02_Marketplace
             onSelectCreator={handleSelectCreator}
             onSelectCampaign={handleSelectCampaign}
@@ -100,7 +154,7 @@ const MainApp: React.FC = () => {
           />
         )}
 
-        {currentView === 'mediakit' && (
+        {activeView === 'mediakit' && (
           <IU03_MediaKit
             creatorId={selectedCreatorId}
             onContactOrInvite={() => setCurrentView('collaboration')}
@@ -108,13 +162,13 @@ const MainApp: React.FC = () => {
           />
         )}
 
-        {currentView === 'create_campaign' && (
+        {activeView === 'create_campaign' && (
           <IU04_CampaignWizard
             onSuccess={() => setCurrentView('marketplace')}
           />
         )}
 
-        {currentView === 'campaign_detail' && selectedCampaignId && (
+        {activeView === 'campaign_detail' && selectedCampaignId && (
           <IU05_CampaignDetail
             campaignId={selectedCampaignId}
             onBack={() => setCurrentView('marketplace')}
@@ -122,7 +176,7 @@ const MainApp: React.FC = () => {
           />
         )}
 
-        {currentView === 'collaboration' && (
+        {activeView === 'collaboration' && (
           <IU06_Collaboration
             campaignId={selectedCampaignId}
             onNavigateAuth={() => setCurrentView('auth')}
@@ -131,7 +185,13 @@ const MainApp: React.FC = () => {
       </main>
 
       {/* Mobile Bottom Navigation (< 768px with touch targets >= 44x44px, only when logged in) */}
-      {isAuthenticated && <BottomNav currentView={currentView} onNavigate={setCurrentView} />}
+      {isAuthenticated && (
+        <BottomNav
+          currentView={activeView}
+          onNavigate={setCurrentView}
+          onOpenMyProfile={handleOpenMyProfile}
+        />
+      )}
 
       {/* HTTP 409 Version Conflict Modal (RF-31, RNF-14) */}
       <ConflictResolutionModal />
