@@ -1,0 +1,48 @@
+[
+  {
+    "codigo": "CMP01",
+    "titulo": "Auriculares X200",
+    "nicho": "Tecnología",
+    "presupuesto": 1200.0,
+    "min_seguidores": 5000,
+    "estado": "Activa",
+    "comision": 120.0,
+    "costo_total": 1320.0,
+    "tipo": "Estandar"
+  },
+  {
+    "codigo": "CMP02",
+    "titulo": "Moda Urbana Verano",
+    "nicho": "Moda",
+    "presupuesto": 850.0,
+    "min_seguidores": 5000,
+    "estado": "Activa",
+    "comision": 85.0,
+    "costo_total": 935.0,
+    "tipo": "Estandar"
+  },
+  {
+    "codigo": "CMP03",
+    "titulo": "Gamer Energy Pro",
+    "nicho": "Gaming",
+    "presupuesto": 2400.0,
+    "min_seguidores": 10000,
+    "estado": "Borrador",
+    "comision": 240.0,
+    "costo_total": 2640.0,
+    "tipo": "Estandar"
+  },
+  {
+    "codigo": "CMP04_VIP",
+    "titulo": "Lanzamiento Smartphone Z VIP",
+    "nicho": "Tecnología",
+    "presupuesto": 5000.0,
+    "min_seguidores": 25000,
+    "estado": "Activa",
+    "comision": 250.0,
+    "costo_total": 5250.0,
+    "tipo": "Premium",
+    "soporte_dedicado": true,
+    "prioridad_marketplace": 1
+  }
+]

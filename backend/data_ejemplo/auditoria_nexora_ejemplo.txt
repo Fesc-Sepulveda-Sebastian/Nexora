@@ -1,0 +1,5 @@
+AUDITORIA NEXORA 2026-11-27
+EVENTO 1: Inicio de sesión exitoso - usuario brand@demo.nexora.com
+EVENTO 2: Campaña CMP01 creada y publicada en el marketplace
+EVENTO 3: Postulación de creador CR01 aprobada por la marca
+EVENTO 4: Evidencia de entregable verificada por hash criptográfico SHA-256
