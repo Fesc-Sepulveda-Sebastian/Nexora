@@ -1,6 +1,7 @@
 import os
 import uuid
 import secrets
+import logging
 from datetime import datetime, timedelta
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status, Header
@@ -17,6 +18,8 @@ from app.core.audit_middleware import record_audit_log
 from app.services.metrics_service import metrics_service
 from app.api.deps import get_current_user
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/auth", tags=["Autenticación y OAuth"])
 
 _VERCEL_REG_COOKIE = "nexora_vercel_reg"
@@ -29,38 +32,41 @@ def _is_ephemeral_vercel_sqlite() -> bool:
 def _save_ephemeral_vercel_account(request: Request, response: Response, user: User, profile: Profile) -> None:
     if not _is_ephemeral_vercel_sqlite():
         return
-    accounts = []
-    raw_cookie = request.cookies.get(_VERCEL_REG_COOKIE)
-    if raw_cookie:
-        decoded = decode_access_token(raw_cookie)
-        if decoded and isinstance(decoded.get("accounts"), list):
-            accounts = [a for a in decoded["accounts"] if a.get("email") != user.email]
+    try:
+        accounts = []
+        raw_cookie = request.cookies.get(_VERCEL_REG_COOKIE)
+        if raw_cookie:
+            decoded = decode_access_token(raw_cookie)
+            if decoded and isinstance(decoded.get("accounts"), list):
+                accounts = [a for a in decoded["accounts"] if a.get("email") != user.email]
 
-    accounts.append({
-        "id": user.id,
-        "email": user.email,
-        "role": user.role,
-        "hashed_password": user.hashed_password,
-        "display_name": profile.display_name,
-        "location_declared": profile.location_declared,
-        "niche": profile.niche,
-    })
-    accounts = accounts[-5:]
-    signed = jwt.encode(
-        {"accounts": accounts, "exp": datetime.utcnow() + timedelta(days=30)},
-        settings.SECRET_KEY,
-        algorithm=settings.ALGORITHM,
-    )
-    is_https = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
-    response.set_cookie(
-        key=_VERCEL_REG_COOKIE,
-        value=signed,
-        httponly=True,
-        samesite="lax",
-        secure=is_https,
-        max_age=60 * 60 * 24 * 30,
-        path="/",
-    )
+        accounts.append({
+            "id": user.id,
+            "email": user.email,
+            "role": user.role,
+            "hashed_password": user.hashed_password,
+            "display_name": profile.display_name,
+            "location_declared": profile.location_declared,
+            "niche": profile.niche,
+        })
+        accounts = accounts[-5:]
+        signed = jwt.encode(
+            {"accounts": accounts, "exp": datetime.utcnow() + timedelta(days=30)},
+            settings.SECRET_KEY,
+            algorithm=settings.ALGORITHM,
+        )
+        is_https = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+        response.set_cookie(
+            key=_VERCEL_REG_COOKIE,
+            value=signed,
+            httponly=True,
+            samesite="lax",
+            secure=is_https,
+            max_age=60 * 60 * 24 * 30,
+            path="/",
+        )
+    except Exception as e:
+        logger.warning(f"Error saving ephemeral cookie account: {e}")
 
 
 def _find_vercel_cookie_account(request: Request, clean_email: str) -> Optional[dict]:
@@ -79,31 +85,36 @@ def _find_vercel_cookie_account(request: Request, clean_email: str) -> Optional[
 
 
 def _try_rehydrate_vercel_account(request: Request, db: Session, clean_email: str) -> Optional[User]:
-    entry = _find_vercel_cookie_account(request, clean_email)
-    if not entry:
+    try:
+        entry = _find_vercel_cookie_account(request, clean_email)
+        if not entry:
+            return None
+        user = User(
+            id=entry.get("id") or str(uuid.uuid4()),
+            email=clean_email,
+            hashed_password=entry["hashed_password"],
+            role=entry["role"],
+            is_active=True,
+            privacy_status="active",
+        )
+        db.add(user)
+        db.flush()
+        profile = Profile(
+            user_id=user.id,
+            display_name=entry.get("display_name") or clean_email.split("@")[0],
+            location_declared=entry.get("location_declared") or "Cúcuta, Colombia",
+            niche=entry.get("niche") or "General",
+            average_rating=0.0,
+            verified_reviews_count=0,
+        )
+        db.add(profile)
+        db.commit()
+        db.refresh(user)
+        return user
+    except Exception as e:
+        db.rollback()
+        logger.warning(f"Error rehydrating account: {e}")
         return None
-    user = User(
-        id=entry.get("id") or str(uuid.uuid4()),
-        email=clean_email,
-        hashed_password=entry["hashed_password"],
-        role=entry["role"],
-        is_active=True,
-        privacy_status="active",
-    )
-    db.add(user)
-    db.flush()
-    profile = Profile(
-        user_id=user.id,
-        display_name=entry.get("display_name") or clean_email.split("@")[0],
-        location_declared=entry.get("location_declared") or "Cúcuta, Colombia",
-        niche=entry.get("niche") or "General",
-        average_rating=0.0,
-        verified_reviews_count=0,
-    )
-    db.add(profile)
-    db.commit()
-    db.refresh(user)
-    return user
 
 @router.post("/register", response_model=APIResponse[UserOut], status_code=status.HTTP_201_CREATED)
 def register(
@@ -245,7 +256,7 @@ def login(
             detail="La cuenta se encuentra inactiva o ha sido eliminada."
         )
 
-    display_name = user.profile.display_name if user.profile else user.email
+    display_name = (user.profile.display_name if (user.profile and user.profile.display_name) else None) or user.email or ""
     if user.profile and user.role in ("marca", "creador"):
         _save_ephemeral_vercel_account(request, response, user, user.profile)
     token = create_access_token(

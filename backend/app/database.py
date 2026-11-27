@@ -1,5 +1,6 @@
 import logging
 import os
+import tempfile
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 from app.config import settings
@@ -24,7 +25,7 @@ try:
 except Exception as e:
     logger.warning(f"Could not connect to configured DATABASE_URL ({db_url}): {e}. Falling back to SQLite.")
     fallback_path = (
-        "/tmp/nexora.db"
+        os.path.join(tempfile.gettempdir(), "nexora.db").replace("\\", "/")
         if os.getenv("VERCEL")
         else os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "nexora.db")).replace("\\", "/")
     )
@@ -67,7 +68,7 @@ def init_db():
     # Import all models to register with Base
     import app.models # noqa
     Base.metadata.create_all(bind=engine)
-    if settings.DATABASE_URL.startswith("sqlite"):
+    if str(engine.url).startswith("sqlite"):
         _ensure_sqlite_profile_columns()
     logger.info("SQL database tables initialized successfully.")
 

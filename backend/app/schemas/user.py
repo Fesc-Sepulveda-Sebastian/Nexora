@@ -31,7 +31,7 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     role: str
     user_id: str
-    display_name: str
+    display_name: str = ""
 
 class ProfileBase(BaseModel):
     display_name: str

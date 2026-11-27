@@ -1,5 +1,6 @@
 import json
 import os
+import tempfile
 from typing import List
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -29,7 +30,7 @@ class Settings(BaseSettings):
 
     # Canonical SQLite path ensuring same DB regardless of current working directory
     _default_sqlite_path = (
-        "/tmp/nexora.db"
+        os.path.join(tempfile.gettempdir(), "nexora.db").replace("\\", "/")
         if os.getenv("VERCEL")
         else os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "nexora.db")).replace("\\", "/")
     )
