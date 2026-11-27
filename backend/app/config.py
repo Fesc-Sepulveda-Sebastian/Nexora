@@ -25,7 +25,7 @@ class Settings(BaseSettings):
         default_factory=lambda: os.getenv("SECRET_KEY", "dev-only-insecure-secret-key-nexora-2026")
     )
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 24 hours
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days session persistence
 
     # Canonical SQLite path ensuring same DB regardless of current working directory
     _default_sqlite_path = (

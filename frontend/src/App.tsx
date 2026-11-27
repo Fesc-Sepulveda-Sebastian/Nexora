@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { AuthProvider, useAuth } from './context/AuthContext';
+import React, { useState, useEffect } from 'react';
+import { AuthProvider } from './context/AuthContext';
 import { OfflineSyncProvider } from './context/OfflineSyncContext';
 import { Navbar } from './components/common/Navbar';
 import { BottomNav } from './components/common/BottomNav';
@@ -13,11 +13,53 @@ import { IU04_CampaignWizard } from './views/IU04_CampaignWizard';
 import { IU05_CampaignDetail } from './views/IU05_CampaignDetail';
 import { IU06_Collaboration } from './views/IU06_Collaboration';
 
+const VALID_VIEWS = new Set([
+  'auth',
+  'marketplace',
+  'mediakit',
+  'create_campaign',
+  'campaign_detail',
+  'collaboration',
+]);
+
 const MainApp: React.FC = () => {
-  const { isAuthenticated } = useAuth();
-  const [currentView, setCurrentView] = useState<string>('marketplace');
-  const [selectedCreatorId, setSelectedCreatorId] = useState<string | undefined>(undefined);
-  const [selectedCampaignId, setSelectedCampaignId] = useState<string | undefined>(undefined);
+  const [currentView, setCurrentView] = useState<string>(() => {
+    if (typeof window === 'undefined') return 'marketplace';
+    const saved = sessionStorage.getItem('nexora_current_view');
+    return saved && VALID_VIEWS.has(saved) ? saved : 'marketplace';
+  });
+  const [selectedCreatorId, setSelectedCreatorId] = useState<string | undefined>(() =>
+    typeof window !== 'undefined' ? sessionStorage.getItem('nexora_selected_creator') || undefined : undefined
+  );
+  const [selectedCampaignId, setSelectedCampaignId] = useState<string | undefined>(() =>
+    typeof window !== 'undefined' ? sessionStorage.getItem('nexora_selected_campaign') || undefined : undefined
+  );
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('nexora_current_view', currentView);
+    }
+  }, [currentView]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      if (selectedCreatorId) {
+        sessionStorage.setItem('nexora_selected_creator', selectedCreatorId);
+      } else {
+        sessionStorage.removeItem('nexora_selected_creator');
+      }
+    }
+  }, [selectedCreatorId]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      if (selectedCampaignId) {
+        sessionStorage.setItem('nexora_selected_campaign', selectedCampaignId);
+      } else {
+        sessionStorage.removeItem('nexora_selected_campaign');
+      }
+    }
+  }, [selectedCampaignId]);
 
   const handleSelectCreator = (creatorId: string) => {
     setSelectedCreatorId(creatorId);
@@ -47,6 +89,7 @@ const MainApp: React.FC = () => {
           <IU02_Marketplace
             onSelectCreator={handleSelectCreator}
             onSelectCampaign={handleSelectCampaign}
+            onNavigateAuth={() => setCurrentView('auth')}
           />
         )}
 
@@ -54,6 +97,7 @@ const MainApp: React.FC = () => {
           <IU03_MediaKit
             creatorId={selectedCreatorId}
             onContactOrInvite={() => setCurrentView('collaboration')}
+            onNavigateAuth={() => setCurrentView('auth')}
           />
         )}
 
@@ -72,7 +116,10 @@ const MainApp: React.FC = () => {
         )}
 
         {currentView === 'collaboration' && (
-          <IU06_Collaboration campaignId={selectedCampaignId} />
+          <IU06_Collaboration
+            campaignId={selectedCampaignId}
+            onNavigateAuth={() => setCurrentView('auth')}
+          />
         )}
       </main>
 

@@ -2,7 +2,7 @@ import json
 import secrets
 from datetime import datetime
 from typing import Optional, List, Dict, Any
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.user import User, Profile, PrivacyRequest, OAuthConsent, UserRole
@@ -158,6 +158,7 @@ def get_creator_media_kit(
 @router.post("/me/privacy/delete-request", response_model=APIResponse[PrivacyRequestOut])
 def request_account_deletion(
     req_in: PrivacyRequestCreate,
+    response: Response,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     correlation_id: str = Depends(get_correlation_id)
@@ -216,6 +217,7 @@ def request_account_deletion(
 
         db.commit()
         db.refresh(req)
+        response.delete_cookie("nexora_vercel_reg", path="/")
     except Exception:
         db.rollback()
         raise

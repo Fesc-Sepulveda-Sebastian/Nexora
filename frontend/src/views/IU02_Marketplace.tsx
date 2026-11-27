@@ -12,11 +12,13 @@ import { Search, SlidersHorizontal, Sparkles, Users, Megaphone, ToggleLeft, Togg
 interface IU02MarketplaceProps {
   onSelectCreator: (creatorId: string) => void;
   onSelectCampaign: (campaignId: string) => void;
+  onNavigateAuth?: () => void;
 }
 
 export const IU02_Marketplace: React.FC<IU02MarketplaceProps> = ({
   onSelectCreator,
-  onSelectCampaign
+  onSelectCampaign,
+  onNavigateAuth
 }) => {
   const { isAuthenticated } = useAuth();
   const { isOnline } = useOfflineSync();
@@ -118,7 +120,7 @@ export const IU02_Marketplace: React.FC<IU02MarketplaceProps> = ({
   // Filtered views
   const filteredCreators = creators.filter((c) => {
     const matchesSearch = c.display_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          c.niche.toLowerCase().includes(searchTerm.toLowerCase());
+      c.niche.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesNiche = !filters.niche || c.niche.toLowerCase().includes(filters.niche.toLowerCase());
     const matchesLoc = !filters.location || c.location_declared.toLowerCase().includes(filters.location.toLowerCase());
     return matchesSearch && matchesNiche && matchesLoc;
@@ -126,7 +128,7 @@ export const IU02_Marketplace: React.FC<IU02MarketplaceProps> = ({
 
   const filteredCampaigns = campaigns.filter((c) => {
     const matchesSearch = c.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          c.niche.toLowerCase().includes(searchTerm.toLowerCase());
+      c.niche.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesNiche = !filters.niche || c.niche.toLowerCase().includes(filters.niche.toLowerCase());
     return matchesSearch && matchesNiche;
   });
@@ -176,22 +178,20 @@ export const IU02_Marketplace: React.FC<IU02MarketplaceProps> = ({
         <div className="flex gap-2 p-1 bg-slate-900 rounded-2xl border border-slate-800">
           <button
             onClick={() => setActiveTab('creators')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold min-h-touch transition-all ${
-              activeTab === 'creators'
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold min-h-touch transition-all ${activeTab === 'creators'
                 ? 'bg-brand-600 text-white shadow-md shadow-brand-500/20'
                 : 'text-slate-400 hover:text-white'
-            }`}
+              }`}
           >
             <Users className="w-4 h-4" />
             <span>Creadores ({filteredCreators.length})</span>
           </button>
           <button
             onClick={() => setActiveTab('campaigns')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold min-h-touch transition-all ${
-              activeTab === 'campaigns'
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold min-h-touch transition-all ${activeTab === 'campaigns'
                 ? 'bg-brand-600 text-white shadow-md shadow-brand-500/20'
                 : 'text-slate-400 hover:text-white'
-            }`}
+              }`}
           >
             <Megaphone className="w-4 h-4" />
             <span>Campañas Activas ({filteredCampaigns.length})</span>
@@ -287,9 +287,20 @@ export const IU02_Marketplace: React.FC<IU02MarketplaceProps> = ({
         {/* Content Column: 3 cols on Desktop, 2 on Tablet, 1 on Mobile */}
         <main className="lg:col-span-3">
           {noticeMsg && (
-            <div className="mb-4 p-3.5 rounded-2xl bg-amber-950/60 border border-amber-800/70 text-amber-200 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{noticeMsg}</span>
+            <div className="mb-4 p-3.5 rounded-2xl bg-amber-950/60 border border-amber-800/70 text-amber-200 text-xs flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{noticeMsg}</span>
+              </div>
+              {!isAuthenticated && onNavigateAuth && (
+                <button
+                  type="button"
+                  onClick={onNavigateAuth}
+                  className="px-3 py-1.5 bg-brand-600 hover:bg-brand-500 text-white rounded-lg font-bold text-xs transition-colors"
+                >
+                  Iniciar Sesión
+                </button>
+              )}
             </div>
           )}
           {loading ? (

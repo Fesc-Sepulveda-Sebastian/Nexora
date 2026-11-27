@@ -3,7 +3,9 @@ const API_BASE_URL =
 
 class ApiClient {
   private token: string | null =
-    typeof window !== 'undefined' ? localStorage.getItem('nexora_token') : null;
+    typeof window !== 'undefined'
+      ? localStorage.getItem('nexora_token') || sessionStorage.getItem('nexora_token')
+      : null;
 
   getApiOrigin(): string {
     if (API_BASE_URL.startsWith('http://') || API_BASE_URL.startsWith('https://')) {
@@ -31,15 +33,17 @@ class ApiClient {
     if (typeof window !== 'undefined') {
       if (token) {
         localStorage.setItem('nexora_token', token);
+        sessionStorage.setItem('nexora_token', token);
       } else {
         localStorage.removeItem('nexora_token');
+        sessionStorage.removeItem('nexora_token');
       }
     }
   }
 
   getToken(): string | null {
     if (!this.token && typeof window !== 'undefined') {
-      this.token = localStorage.getItem('nexora_token');
+      this.token = localStorage.getItem('nexora_token') || sessionStorage.getItem('nexora_token');
     }
     return this.token;
   }
@@ -63,7 +67,7 @@ class ApiClient {
     };
 
     const activeToken = this.getToken();
-    if (activeToken) {
+    if (activeToken && !requestHeaders['Authorization']) {
       requestHeaders['Authorization'] = `Bearer ${activeToken}`;
     }
 
@@ -74,6 +78,7 @@ class ApiClient {
     const config: RequestInit = {
       method,
       headers: requestHeaders,
+      credentials: 'same-origin',
     };
 
     if (body && method !== 'GET') {
@@ -81,11 +86,6 @@ class ApiClient {
     }
 
     const response = await fetch(`${API_BASE_URL}${endpoint}`, config);
-
-    // Auto-clear invalid token on unauthorized API requests
-    if (response.status === 401 && endpoint !== '/auth/login') {
-      this.setToken(null);
-    }
 
     // Handle HTTP 409 Conflict (Optimistic Concurrency / Offline draft conflict)
     if (response.status === 409) {
@@ -109,8 +109,10 @@ class ApiClient {
             errorMsg = errJson.detail.map((e: any) => e.msg || e).join(', ');
           }
         }
-      } catch (_) {}
-      throw new Error(errorMsg);
+      } catch (_) { }
+      const apiError: any = new Error(errorMsg);
+      apiError.status = response.status;
+      throw apiError;
     }
 
     const json = await response.json();

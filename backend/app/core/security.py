@@ -17,7 +17,15 @@ def get_password_hash(password: str) -> str:
     salt = bcrypt.gensalt()
     return bcrypt.hashpw(pwd_bytes, salt).decode('utf-8')
 
-def create_access_token(subject: Union[str, Any], role: str, expires_delta: Optional[timedelta] = None) -> str:
+def create_access_token(
+    subject: Union[str, Any],
+    role: str,
+    expires_delta: Optional[timedelta] = None,
+    email: Optional[str] = None,
+    display_name: Optional[str] = None,
+    location_declared: Optional[str] = None,
+    niche: Optional[str] = None,
+) -> str:
     if expires_delta:
         expire = datetime.utcnow() + expires_delta
     else:
@@ -29,6 +37,15 @@ def create_access_token(subject: Union[str, Any], role: str, expires_delta: Opti
         "exp": expire,
         "iat": datetime.utcnow()
     }
+    if email:
+        to_encode["email"] = email.strip().lower()
+    if display_name:
+        to_encode["display_name"] = display_name
+    if location_declared:
+        to_encode["location_declared"] = location_declared
+    if niche:
+        to_encode["niche"] = niche
+
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
     return encoded_jwt
 

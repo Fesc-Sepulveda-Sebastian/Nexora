@@ -79,6 +79,8 @@ class UserOut(BaseModel):
     privacy_status: str
     profile: Optional[ProfileOut] = None
     created_at: datetime
+    access_token: Optional[str] = None
+    token_type: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 

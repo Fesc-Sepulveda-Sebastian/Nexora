@@ -1,24 +1,115 @@
+import os
 import uuid
 import secrets
 from datetime import datetime, timedelta
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, status, Header
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status, Header
+from jose import jwt
 from sqlalchemy.orm import Session
 from sqlalchemy import func
-from app.database import get_db
+from app.config import settings
+from app.database import get_db, engine
 from app.models.user import User, Profile, OAuthConsent, UserRole
 from app.schemas.user import UserCreate, PublicUserRole, UserLogin, TokenResponse, UserOut, OAuthConsentOut
 from app.schemas.common import APIResponse
-from app.core.security import get_password_hash, verify_password, create_access_token
+from app.core.security import get_password_hash, verify_password, create_access_token, decode_access_token
 from app.core.audit_middleware import record_audit_log
 from app.services.metrics_service import metrics_service
 from app.api.deps import get_current_user
 
 router = APIRouter(prefix="/auth", tags=["Autenticación y OAuth"])
 
+_VERCEL_REG_COOKIE = "nexora_vercel_reg"
+
+
+def _is_ephemeral_vercel_sqlite() -> bool:
+    return bool(os.getenv("VERCEL")) and "sqlite" in str(engine.url)
+
+
+def _save_ephemeral_vercel_account(request: Request, response: Response, user: User, profile: Profile) -> None:
+    if not _is_ephemeral_vercel_sqlite():
+        return
+    accounts = []
+    raw_cookie = request.cookies.get(_VERCEL_REG_COOKIE)
+    if raw_cookie:
+        decoded = decode_access_token(raw_cookie)
+        if decoded and isinstance(decoded.get("accounts"), list):
+            accounts = [a for a in decoded["accounts"] if a.get("email") != user.email]
+
+    accounts.append({
+        "id": user.id,
+        "email": user.email,
+        "role": user.role,
+        "hashed_password": user.hashed_password,
+        "display_name": profile.display_name,
+        "location_declared": profile.location_declared,
+        "niche": profile.niche,
+    })
+    accounts = accounts[-5:]
+    signed = jwt.encode(
+        {"accounts": accounts, "exp": datetime.utcnow() + timedelta(days=30)},
+        settings.SECRET_KEY,
+        algorithm=settings.ALGORITHM,
+    )
+    is_https = request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+    response.set_cookie(
+        key=_VERCEL_REG_COOKIE,
+        value=signed,
+        httponly=True,
+        samesite="lax",
+        secure=is_https,
+        max_age=60 * 60 * 24 * 30,
+        path="/",
+    )
+
+
+def _find_vercel_cookie_account(request: Request, clean_email: str) -> Optional[dict]:
+    if not _is_ephemeral_vercel_sqlite():
+        return None
+    raw_cookie = request.cookies.get(_VERCEL_REG_COOKIE)
+    if not raw_cookie:
+        return None
+    decoded = decode_access_token(raw_cookie)
+    if not decoded or not isinstance(decoded.get("accounts"), list):
+        return None
+    for entry in decoded["accounts"]:
+        if (entry.get("email") or "").strip().lower() == clean_email and entry.get("role") in ("marca", "creador"):
+            return entry
+    return None
+
+
+def _try_rehydrate_vercel_account(request: Request, db: Session, clean_email: str) -> Optional[User]:
+    entry = _find_vercel_cookie_account(request, clean_email)
+    if not entry:
+        return None
+    user = User(
+        id=entry.get("id") or str(uuid.uuid4()),
+        email=clean_email,
+        hashed_password=entry["hashed_password"],
+        role=entry["role"],
+        is_active=True,
+        privacy_status="active",
+    )
+    db.add(user)
+    db.flush()
+    profile = Profile(
+        user_id=user.id,
+        display_name=entry.get("display_name") or clean_email.split("@")[0],
+        location_declared=entry.get("location_declared") or "Cúcuta, Colombia",
+        niche=entry.get("niche") or "General",
+        average_rating=0.0,
+        verified_reviews_count=0,
+    )
+    db.add(profile)
+    db.commit()
+    db.refresh(user)
+    return user
+
 @router.post("/register", response_model=APIResponse[UserOut], status_code=status.HTTP_201_CREATED)
 def register(
-    user_in: UserCreate, 
+    user_in: UserCreate,
+    request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     x_correlation_id: Optional[str] = Header(None)
 ):
@@ -69,6 +160,15 @@ def register(
     db.commit()
     db.refresh(user)
 
+    token = create_access_token(
+        subject=user.id,
+        role=user.role,
+        email=user.email,
+        display_name=profile.display_name,
+        location_declared=profile.location_declared,
+        niche=profile.niche,
+    )
+
     # Audit register
     record_audit_log(
         db=db,
@@ -83,16 +183,23 @@ def register(
         resultado="SUCCESS"
     )
 
+    user_out = UserOut.model_validate(user).model_copy(
+        update={"access_token": token, "token_type": "bearer"}
+    )
+    _save_ephemeral_vercel_account(request, response, user, profile)
+
     return APIResponse(
         success=True,
         message="Usuario registrado exitosamente en Nexora",
-        data=UserOut.model_validate(user),
+        data=user_out,
         correlation_id=correlation_id
     )
 
 @router.post("/login", response_model=APIResponse[TokenResponse])
 def login(
-    login_data: UserLogin, 
+    login_data: UserLogin,
+    request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     x_correlation_id: Optional[str] = Header(None)
 ):
@@ -101,29 +208,36 @@ def login(
     # RF-01: Generic error messages to prevent account enumeration
     generic_error = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Credenciales inválidas. Verifique su correo y contraseña.",
+        detail="El usuario o la contraseña no concuerdan. Verifica tus datos e intenta de nuevo.",
         headers={"WWW-Authenticate": "Bearer"}
     )
 
     login_email = login_data.email.strip().lower()
     user = db.query(User).filter(func.lower(User.email) == login_email).first()
     if not user:
+        user = _try_rehydrate_vercel_account(request, db, login_email)
+    if not user:
         raise generic_error
 
     if not verify_password(login_data.password, user.hashed_password):
-        record_audit_log(
-            db=db,
-            correlation_id=correlation_id,
-            actor_id=None,
-            rol=None,
-            entidad="user",
-            entidad_id=user.id,
-            operacion="LOGIN_FAILED",
-            estado_anterior=None,
-            estado_nuevo=None,
-            resultado="FAILED"
-        )
-        raise generic_error
+        cookie_entry = _find_vercel_cookie_account(request, login_email)
+        if cookie_entry and verify_password(login_data.password, cookie_entry["hashed_password"]):
+            user.hashed_password = cookie_entry["hashed_password"]
+            db.commit()
+        else:
+            record_audit_log(
+                db=db,
+                correlation_id=correlation_id,
+                actor_id=None,
+                rol=None,
+                entidad="user",
+                entidad_id=user.id,
+                operacion="LOGIN_FAILED",
+                estado_anterior=None,
+                estado_nuevo=None,
+                resultado="FAILED"
+            )
+            raise generic_error
 
     if not user.is_active or user.privacy_status == "deleted":
         raise HTTPException(
@@ -131,8 +245,17 @@ def login(
             detail="La cuenta se encuentra inactiva o ha sido eliminada."
         )
 
-    token = create_access_token(subject=user.id, role=user.role)
     display_name = user.profile.display_name if user.profile else user.email
+    if user.profile and user.role in ("marca", "creador"):
+        _save_ephemeral_vercel_account(request, response, user, user.profile)
+    token = create_access_token(
+        subject=user.id,
+        role=user.role,
+        email=user.email,
+        display_name=display_name,
+        location_declared=user.profile.location_declared if user.profile else None,
+        niche=user.profile.niche if user.profile else None,
+    )
 
     record_audit_log(
         db=db,

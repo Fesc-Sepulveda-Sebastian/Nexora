@@ -271,6 +271,41 @@ class IndexedDBController {
     });
   }
 
+  // --- SESSION PROFILE CACHE (Non-sensitive profile persistence) ---
+  async saveSessionUser(user: any): Promise<void> {
+    if (typeof indexedDB === 'undefined') return;
+    try {
+      const db = await this.getDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('preferences', 'readwrite');
+        tx.objectStore('preferences').put({
+          key: 'active_session_user',
+          value: user,
+          saved_at: new Date().toISOString(),
+        });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch {
+      return;
+    }
+  }
+
+  async getSessionUser(): Promise<any | null> {
+    if (typeof indexedDB === 'undefined') return null;
+    try {
+      const db = await this.getDB();
+      return new Promise((resolve) => {
+        const tx = db.transaction('preferences', 'readonly');
+        const req = tx.objectStore('preferences').get('active_session_user');
+        req.onsuccess = () => resolve(req.result?.value || null);
+        req.onerror = () => resolve(null);
+      });
+    } catch {
+      return null;
+    }
+  }
+
   // --- PURGE ON LOGOUT (RNF-21) ---
   async purgeAllLocalData(): Promise<void> {
     const db = await this.getDB();

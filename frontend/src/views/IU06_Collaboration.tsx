@@ -21,9 +21,10 @@ import {
 
 interface IU06CollaborationProps {
   campaignId?: string;
+  onNavigateAuth?: () => void;
 }
 
-export const IU06_Collaboration: React.FC<IU06CollaborationProps> = ({ campaignId }) => {
+export const IU06_Collaboration: React.FC<IU06CollaborationProps> = ({ campaignId, onNavigateAuth }) => {
   const { user, isAuthenticated } = useAuth();
   const [activeTab, setActiveTab] = useState<'applicants' | 'workspace'>('workspace');
 
@@ -288,9 +289,18 @@ export const IU06_Collaboration: React.FC<IU06CollaborationProps> = ({ campaignI
         <div className="bg-slate-900 border border-slate-800 rounded-3xl p-8">
           <Briefcase className="w-10 h-10 text-brand-400 mx-auto mb-3" />
           <h2 className="text-lg font-bold text-white mb-2">Inicia sesión para gestionar colaboraciones</h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-400 mb-4">
             El espacio de acuerdos, mensajería y entrega de evidencias requiere una sesión autenticada.
           </p>
+          {onNavigateAuth && (
+            <button
+              type="button"
+              onClick={onNavigateAuth}
+              className="px-5 py-2.5 bg-brand-600 hover:bg-brand-500 text-white rounded-xl text-xs font-bold min-h-touch"
+            >
+              Ir a Iniciar Sesión
+            </button>
+          )}
         </div>
       </div>
     );
@@ -320,11 +330,10 @@ export const IU06_Collaboration: React.FC<IU06CollaborationProps> = ({ campaignI
         <div className="flex gap-2 p-1 bg-slate-900 rounded-2xl border border-slate-800">
           <button
             onClick={() => setActiveTab('workspace')}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold min-h-touch transition-all ${
-              activeTab === 'workspace'
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold min-h-touch transition-all ${activeTab === 'workspace'
                 ? 'bg-brand-600 text-white shadow-md shadow-brand-500/20'
                 : 'text-slate-400 hover:text-white'
-            }`}
+              }`}
           >
             <MessageSquare className="w-4 h-4" />
             <span>Espacio de Colaboración ({collaborations.length})</span>
@@ -332,11 +341,10 @@ export const IU06_Collaboration: React.FC<IU06CollaborationProps> = ({ campaignI
           {(user?.role === 'marca' || user?.role === 'administrador') && (
             <button
               onClick={() => setActiveTab('applicants')}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold min-h-touch transition-all ${
-                activeTab === 'applicants'
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold min-h-touch transition-all ${activeTab === 'applicants'
                   ? 'bg-brand-600 text-white shadow-md shadow-brand-500/20'
                   : 'text-slate-400 hover:text-white'
-              }`}
+                }`}
             >
               <Users className="w-4 h-4" />
               <span>Postulantes ({applicants.length})</span>
@@ -447,7 +455,7 @@ export const IU06_Collaboration: React.FC<IU06CollaborationProps> = ({ campaignI
                   <tbody className="divide-y divide-slate-800/60">
                     {applicants.map((app) => {
                       let mk: any = {};
-                      try { mk = JSON.parse(app.media_kit_data || '{}'); } catch (_) {}
+                      try { mk = JSON.parse(app.media_kit_data || '{}'); } catch (_) { }
                       const isPending = app.status === 'Recibida' || app.status === 'En_Revision';
                       return (
                         <tr key={app.id} className="hover:bg-slate-800/40 transition-colors">
@@ -506,7 +514,7 @@ export const IU06_Collaboration: React.FC<IU06CollaborationProps> = ({ campaignI
               <div className="md:hidden space-y-4">
                 {applicants.map((app) => {
                   let mk: any = {};
-                  try { mk = JSON.parse(app.media_kit_data || '{}'); } catch (_) {}
+                  try { mk = JSON.parse(app.media_kit_data || '{}'); } catch (_) { }
                   const isPending = app.status === 'Recibida' || app.status === 'En_Revision';
                   return (
                     <div key={app.id} className="p-4 bg-slate-950 rounded-2xl border border-slate-800 space-y-3">
@@ -751,13 +759,12 @@ export const IU06_Collaboration: React.FC<IU06CollaborationProps> = ({ campaignI
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-bold text-white">{ev.deliverable_name}</span>
                             <span
-                              className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded border ${
-                                ev.status === 'Aprobado'
+                              className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded border ${ev.status === 'Aprobado'
                                   ? 'bg-emerald-950 text-emerald-300 border-emerald-800'
                                   : ev.status === 'Rechazado'
-                                  ? 'bg-rose-950 text-rose-300 border-rose-800'
-                                  : 'bg-amber-950 text-amber-300 border-amber-800'
-                              }`}
+                                    ? 'bg-rose-950 text-rose-300 border-rose-800'
+                                    : 'bg-amber-950 text-amber-300 border-amber-800'
+                                }`}
                             >
                               {ev.status}
                             </span>
@@ -876,9 +883,8 @@ export const IU06_Collaboration: React.FC<IU06CollaborationProps> = ({ campaignI
                         type="button"
                         key={s}
                         onClick={() => setRatingScore(s)}
-                        className={`p-2 rounded-xl text-xs font-bold min-h-touch min-w-touch flex items-center justify-center ${
-                          ratingScore >= s ? 'text-amber-400 bg-amber-950/50' : 'text-slate-600 bg-slate-950'
-                        }`}
+                        className={`p-2 rounded-xl text-xs font-bold min-h-touch min-w-touch flex items-center justify-center ${ratingScore >= s ? 'text-amber-400 bg-amber-950/50' : 'text-slate-600 bg-slate-950'
+                          }`}
                       >
                         <Star className="w-5 h-5 fill-current" />
                       </button>

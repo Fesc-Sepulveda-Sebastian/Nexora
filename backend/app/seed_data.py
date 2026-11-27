@@ -1,5 +1,6 @@
 import json
 import logging
+import uuid
 from datetime import datetime, timedelta
 from app.database import SessionLocal, init_db
 from app.models.user import User, Profile, OAuthConsent, UserRole
@@ -11,6 +12,11 @@ from app.core.security import get_password_hash
 from app.services.metrics_service import metrics_service
 
 logger = logging.getLogger(__name__)
+
+def _seed_uuid(key: str) -> str:
+    """Deterministic UUIDv5 so ephemeral Serverless instances share identical seed IDs."""
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, f"nexora:seed:{key}"))
+
 
 def seed():
     init_db()
@@ -45,6 +51,7 @@ def seed():
 
         # 1. Admin
         admin = User(
+            id=_seed_uuid("user:admin"),
             email="admin@nexora.co",
             hashed_password=get_password_hash("AdminPass123!"),
             role=UserRole.ADMINISTRADOR.value,
@@ -54,6 +61,7 @@ def seed():
         db.flush()
 
         admin_profile = Profile(
+            id=_seed_uuid("profile:admin"),
             user_id=admin.id,
             display_name="Director de Calidad Nexora",
             bio="Auditoría, resolución de controversias y supervisión de cumplimiento.",
@@ -64,6 +72,7 @@ def seed():
 
         # 2. Brand (Cúcuta Gourmet)
         brand = User(
+            id=_seed_uuid("user:brand"),
             email="marca@cucutagourmet.com",
             hashed_password=get_password_hash("BrandPass123!"),
             role=UserRole.MARCA.value,
@@ -73,6 +82,7 @@ def seed():
         db.flush()
 
         brand_profile = Profile(
+            id=_seed_uuid("profile:brand"),
             user_id=brand.id,
             display_name="Cúcuta Gourmet & Café",
             bio="Cadena gastronómica local especializada en experiencias culinarias tradicionales de Norte de Santander.",
@@ -86,6 +96,7 @@ def seed():
 
         # 3. Creator 1 (Sofia - Gastronomy Nano-influencer)
         creator1 = User(
+            id=_seed_uuid("user:creator1"),
             email="sofia@cucutafoodie.com",
             hashed_password=get_password_hash("CreatorPass123!"),
             role=UserRole.CREADOR.value,
@@ -100,6 +111,7 @@ def seed():
         ]
 
         creator1_profile = Profile(
+            id=_seed_uuid("profile:creator1"),
             user_id=creator1.id,
             display_name="Sofía Castro | Foodie Cúcuta",
             bio="Narrando historias a través de sabores locales. Nano-influenciadora apasionada por la gastronomía nortesantandereana.",
@@ -144,6 +156,7 @@ def seed():
 
         # 4. Creator 2 (Carlos - Fitness & Lifestyle)
         creator2 = User(
+            id=_seed_uuid("user:creator2"),
             email="carlos@cucutafit.com",
             hashed_password=get_password_hash("CreatorPass123!"),
             role=UserRole.CREADOR.value,
@@ -153,6 +166,7 @@ def seed():
         db.flush()
 
         creator2_profile = Profile(
+            id=_seed_uuid("profile:creator2"),
             user_id=creator2.id,
             display_name="Carlos Méndez | Fitness & Vida Sana",
             bio="Rutinas al aire libre, alimentación saludable y hábitos sostenibles.",
@@ -183,6 +197,7 @@ def seed():
         }
 
         campaign1 = Campaign(
+            id=_seed_uuid("campaign:1"),
             brand_id=brand.id,
             title="Ruta de Sabores Tradicionales 2026",
             objective="Promocionar el nuevo menú típico regional de temporada entre jóvenes profesionales y turistas de Cúcuta.",
@@ -204,6 +219,7 @@ def seed():
 
         # Campaign 2: Draft
         campaign2 = Campaign(
+            id=_seed_uuid("campaign:2"),
             brand_id=brand.id,
             title="Lanzamiento Brunch Dominical & Café Especial",
             objective="Generar expectativa del nuevo servicio de brunch dominical con música en vivo.",
@@ -234,6 +250,7 @@ def seed():
         }
 
         app1 = Application(
+            id=_seed_uuid("application:1"),
             campaign_id=campaign1.id,
             creator_id=creator1.id,
             creative_proposal="Propondré una historia visual que empiece con el aroma del café recién tostado y luego un close-up cinemático al pastel de garbanzo con salsa de la casa, utilizando audio trending de comida.",
@@ -247,6 +264,7 @@ def seed():
 
         # Deliverable Evidence uploaded by Sofia
         evidence1 = DeliverableEvidence(
+            id=_seed_uuid("evidence:1"),
             application_id=app1.id,
             deliverable_name="Reel Principal de 45s",
             file_url="https://storage.nexora.co/deliverables/sample_cucuta_gourmet_reel.mp4",
@@ -260,6 +278,7 @@ def seed():
 
         # 7. Collaboration Agreement between Brand and Sofia
         agreement1 = CollaborationAgreement(
+            id=_seed_uuid("agreement:1"),
             application_id=app1.id,
             campaign_id=campaign1.id,
             brand_id=brand.id,

@@ -10,13 +10,15 @@ import { Star, MapPin, Globe, ShieldCheck, Award, ExternalLink, MessageCircle, A
 interface IU03MediaKitProps {
   creatorId?: string;
   onContactOrInvite?: () => void;
+  onNavigateAuth?: () => void;
 }
 
 export const IU03_MediaKit: React.FC<IU03MediaKitProps> = ({
   creatorId,
-  onContactOrInvite
+  onContactOrInvite,
+  onNavigateAuth
 }) => {
-  const { user, logout } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
   const { isOnline } = useOfflineSync();
   const [mediaKit, setMediaKit] = useState<MediaKitData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -26,7 +28,7 @@ export const IU03_MediaKit: React.FC<IU03MediaKitProps> = ({
 
   useEffect(() => {
     loadMediaKit();
-  }, [creatorId, isOnline, user?.id]);
+  }, [creatorId, isOnline, user?.id, isAuthenticated]);
 
   const loadMediaKit = async () => {
     setLoading(true);
@@ -34,6 +36,11 @@ export const IU03_MediaKit: React.FC<IU03MediaKitProps> = ({
     try {
       let targetId = creatorId;
       if (!targetId) {
+        if (!isAuthenticated) {
+          setMediaKit(null);
+          setErrorMsg('Inicia sesión para consultar tu Media Kit dinámico.');
+          return;
+        }
         if (user?.id) {
           targetId = user.id;
         } else {
@@ -110,7 +117,16 @@ export const IU03_MediaKit: React.FC<IU03MediaKitProps> = ({
     return (
       <div className="max-w-3xl mx-auto p-6 mt-8 bg-slate-900 border border-slate-800 rounded-3xl text-center">
         <AlertCircle className="w-10 h-10 text-amber-400 mx-auto mb-3" />
-        <p className="text-sm font-bold text-white">{errorMsg || 'Media Kit no disponible.'}</p>
+        <p className="text-sm font-bold text-white mb-4">{errorMsg || 'Media Kit no disponible.'}</p>
+        {!isAuthenticated && onNavigateAuth && (
+          <button
+            type="button"
+            onClick={onNavigateAuth}
+            className="px-5 py-2.5 bg-brand-600 hover:bg-brand-500 text-white rounded-xl text-xs font-bold min-h-touch"
+          >
+            Ir a Iniciar Sesión
+          </button>
+        )}
       </div>
     );
   }

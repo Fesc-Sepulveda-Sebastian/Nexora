@@ -1,11 +1,43 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { UserRole } from '../types';
-import { Flame, Lock, Mail, User, ShieldCheck, AlertCircle } from 'lucide-react';
+import { Flame, Lock, Mail, User, AlertCircle } from 'lucide-react';
 
 interface IU01AuthProps {
   onSuccess: () => void;
 }
+
+type DemoAccountKey = 'brand' | 'creator' | 'creator_fit' | 'admin';
+
+const DEMO_ACCOUNTS: Record<
+  DemoAccountKey,
+  { label: string; email: string; password: string; accentClass: string }
+> = {
+  brand: {
+    label: 'Marca Demo',
+    email: 'marca@cucutagourmet.com',
+    password: 'BrandPass123!',
+    accentClass: 'text-slate-200 border-slate-700/80 hover:border-brand-500/60',
+  },
+  creator: {
+    label: 'Creador Sofía',
+    email: 'sofia@cucutafoodie.com',
+    password: 'CreatorPass123!',
+    accentClass: 'text-slate-200 border-slate-700/80 hover:border-brand-500/60',
+  },
+  creator_fit: {
+    label: 'Creador Carlos',
+    email: 'carlos@cucutafit.com',
+    password: 'CreatorPass123!',
+    accentClass: 'text-emerald-300 border-slate-700/80 hover:border-emerald-500/60',
+  },
+  admin: {
+    label: 'Admin Demo',
+    email: 'admin@nexora.co',
+    password: 'AdminPass123!',
+    accentClass: 'text-purple-300 border-slate-700/80 hover:border-purple-500/60',
+  },
+};
 
 export const IU01_Auth: React.FC<IU01AuthProps> = ({ onSuccess }) => {
   const { login, register } = useAuth();
@@ -14,8 +46,8 @@ export const IU01_Auth: React.FC<IU01AuthProps> = ({ onSuccess }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [locationDeclared, setLocationDeclared] = useState('Cúcuta, Colombia');
-  const [niche, setNiche] = useState('Gastronomía');
+  const [locationDeclared] = useState('Cúcuta, Colombia');
+  const [niche] = useState('Gastronomía');
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -24,12 +56,21 @@ export const IU01_Auth: React.FC<IU01AuthProps> = ({ onSuccess }) => {
     e.preventDefault();
     setErrorMsg(null);
 
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !password) {
+      setErrorMsg('Ingresa tu correo electrónico y contraseña para continuar.');
+      return;
+    }
+
+    if (isRegister && password.length < 8) {
+      setErrorMsg('La contraseña para nuevas cuentas debe tener al menos 8 caracteres.');
+      return;
+    }
+
     if (isRegister && !termsAccepted) {
       setErrorMsg('Debe aceptar los Términos y Condiciones para registrarse en Nexora.');
       return;
     }
-
-    const cleanEmail = email.trim().toLowerCase();
 
     setLoading(true);
     try {
@@ -41,62 +82,43 @@ export const IU01_Auth: React.FC<IU01AuthProps> = ({ onSuccess }) => {
           role,
           location_declared: locationDeclared,
           niche,
-          terms_accepted: termsAccepted
+          terms_accepted: termsAccepted,
         });
       } else {
         await login(cleanEmail, password);
       }
       onSuccess();
-    } catch (e: any) {
-      setErrorMsg(e.message || 'Error en la autenticación. Verifique sus datos.');
+    } catch (err: any) {
+      // Never exit login or reset email when credentials fail — show warning right on this screen
+      if (err?.status === 401) {
+        setErrorMsg(
+          err.message || 'El usuario o la contraseña no concuerdan. Verifica tus datos e intenta de nuevo.'
+        );
+      } else {
+        setErrorMsg(err?.message || 'Error en la autenticación. Verifique sus datos e intente nuevamente.');
+      }
     } finally {
       setLoading(false);
     }
   };
 
-  const handleQuickDemoLogin = async (demoRole: 'brand' | 'creator' | 'admin') => {
+  const handleQuickDemoLogin = async (accountKey: DemoAccountKey) => {
+    const account = DEMO_ACCOUNTS[accountKey];
     setIsRegister(false);
     setErrorMsg(null);
-    let demoEmail = '';
-    let demoPass = '';
-
-    if (demoRole === 'brand') {
-      demoEmail = 'marca@cucutagourmet.com';
-      demoPass = 'BrandPass123!';
-    } else if (demoRole === 'creator') {
-      demoEmail = 'sofia@cucutafoodie.com';
-      demoPass = 'CreatorPass123!';
-    } else {
-      demoEmail = 'admin@nexora.co';
-      demoPass = 'AdminPass123!';
-    }
-
-    setEmail(demoEmail);
-    setPassword(demoPass);
+    setEmail(account.email);
+    setPassword(account.password);
     setLoading(true);
 
     try {
-      await login(demoEmail, demoPass);
+      await login(account.email, account.password);
       onSuccess();
-    } catch (e: any) {
-      setErrorMsg(e.message || 'Error al iniciar sesión con la cuenta demo. Verifique que el backend esté en ejecución.');
+    } catch (err: any) {
+      setErrorMsg(
+        err?.message || 'Error al iniciar sesión con la cuenta demo. Verifique sus credenciales e intente de nuevo.'
+      );
     } finally {
       setLoading(false);
-    }
-  };
-
-  const setDemoCredentials = (demoRole: 'brand' | 'creator' | 'admin') => {
-    setIsRegister(false);
-    setErrorMsg(null);
-    if (demoRole === 'brand') {
-      setEmail('marca@cucutagourmet.com');
-      setPassword('BrandPass123!');
-    } else if (demoRole === 'creator') {
-      setEmail('sofia@cucutafoodie.com');
-      setPassword('CreatorPass123!');
-    } else {
-      setEmail('admin@nexora.co');
-      setPassword('AdminPass123!');
     }
   };
 
@@ -119,42 +141,36 @@ export const IU01_Auth: React.FC<IU01AuthProps> = ({ onSuccess }) => {
           </p>
         </div>
 
-        {/* Demo Fast Logins for Testing */}
+        {/* Demo Fast Logins (Quick Start 1-Click) */}
         <div className="mb-5 p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-xs">
           <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block mb-2">
-            Acceso Rápido Demo (1-Click):
+            Quick Start Demo (Inicio en 1 Clic):
           </span>
-          <div className="grid grid-cols-3 gap-1.5">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleQuickDemoLogin('brand')}
-              className="py-1.5 px-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 rounded-lg text-[11px] font-medium transition-colors"
-            >
-              Marca Demo
-            </button>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleQuickDemoLogin('creator')}
-              className="py-1.5 px-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-200 rounded-lg text-[11px] font-medium transition-colors"
-            >
-              Creador Demo
-            </button>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleQuickDemoLogin('admin')}
-              className="py-1.5 px-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-purple-300 rounded-lg text-[11px] font-medium transition-colors"
-            >
-              Admin Demo
-            </button>
+          <div className="grid grid-cols-2 gap-1.5">
+            {(Object.keys(DEMO_ACCOUNTS) as DemoAccountKey[]).map((key) => {
+              const item = DEMO_ACCOUNTS[key];
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handleQuickDemoLogin(key)}
+                  className={`py-2 px-2.5 bg-slate-800/90 hover:bg-slate-700 disabled:opacity-50 border rounded-lg text-left transition-colors ${item.accentClass}`}
+                >
+                  <span className="block text-[11px] font-bold leading-tight">{item.label}</span>
+                  <span className="block text-[10px] text-slate-400 truncate mt-0.5">{item.email}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
         {errorMsg && (
-          <div role="alert" className="p-3 mb-4 rounded-xl bg-rose-950/80 border border-rose-800/80 text-rose-300 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+          <div
+            role="alert"
+            className="p-3 mb-4 rounded-xl bg-rose-950/90 border border-rose-700 text-rose-200 text-xs flex items-center gap-2 shadow-lg"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
             <span>{errorMsg}</span>
           </div>
         )}
@@ -171,22 +187,20 @@ export const IU01_Auth: React.FC<IU01AuthProps> = ({ onSuccess }) => {
                 <button
                   type="button"
                   onClick={() => setRole('creador')}
-                  className={`py-2.5 rounded-xl text-xs font-bold min-h-touch transition-all ${
-                    role === 'creador'
+                  className={`py-2.5 rounded-xl text-xs font-bold min-h-touch transition-all ${role === 'creador'
                       ? 'bg-brand-600 text-white shadow-md shadow-brand-500/20'
                       : 'bg-slate-950 text-slate-400 border border-slate-800'
-                  }`}
+                    }`}
                 >
                   Creador / Influencer
                 </button>
                 <button
                   type="button"
                   onClick={() => setRole('marca')}
-                  className={`py-2.5 rounded-xl text-xs font-bold min-h-touch transition-all ${
-                    role === 'marca'
+                  className={`py-2.5 rounded-xl text-xs font-bold min-h-touch transition-all ${role === 'marca'
                       ? 'bg-brand-600 text-white shadow-md shadow-brand-500/20'
                       : 'bg-slate-950 text-slate-400 border border-slate-800'
-                  }`}
+                    }`}
                 >
                   Marca / Pyme
                 </button>
@@ -239,10 +253,10 @@ export const IU01_Auth: React.FC<IU01AuthProps> = ({ onSuccess }) => {
               <input
                 type="password"
                 required
-                minLength={8}
+                minLength={isRegister ? 8 : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Mínimo 8 caracteres"
+                placeholder={isRegister ? 'Mínimo 8 caracteres' : 'Ingresa tu contraseña'}
                 className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-3.5 py-3 text-xs text-white focus:outline-none focus:border-brand-500 min-h-touch"
               />
             </div>
