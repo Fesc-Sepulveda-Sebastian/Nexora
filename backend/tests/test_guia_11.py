@@ -1,0 +1,137 @@
+"""
+Pruebas de verificación de la Guía 11: Programación Orientada a Objetos (POO).
+Valida:
+- Instanciación de Clase Base `Campana` y Clase Derivada `CampanaPremium`.
+- Encapsulamiento: getters y setters con @property.
+- Validaciones con ValueError (presupuesto < 100, estado inválido, seguidores < 5000, código vacío).
+- Métodos de instancia (`calcular_comision`, `calcular_costo_total`, `to_dict`, `from_dict`).
+- Herencia y sobrescritura de método: `CampanaPremium` cobra 5% de comisión en lugar del 10%.
+- Sobrescritura de operadores dunder: `__str__`, `__eq__`, `__add__`.
+"""
+
+import pytest
+from app.domain.models import Campana, CampanaPremium
+
+
+def test_campana_base_instantiation_and_properties():
+    campana = Campana(
+        codigo="CMP100",
+        titulo="Lanzamiento Smartphone Z",
+        nicho="Tecnología",
+        presupuesto=1500.0,
+        min_seguidores=8000,
+        estado="Activa",
+    )
+    assert campana.codigo == "CMP100"
+    assert campana.titulo == "Lanzamiento Smartphone Z"
+    assert campana.nicho == "Tecnología"
+    assert campana.presupuesto == 1500.0
+    assert campana.min_seguidores == 8000
+    assert campana.estado == "Activa"
+
+    # Métodos de negocio de la clase base (10% comisión)
+    assert campana.calcular_comision() == 150.0
+    assert campana.calcular_costo_total() == 1650.0
+
+
+def test_campana_setters_validation_errors():
+    campana = Campana("CMP01", "Campaña Test", "Moda", 500.0, 5000, "Borrador")
+
+    # Validación de presupuesto mínimo >= $100 USD
+    with pytest.raises(ValueError, match="El presupuesto mínimo de una campaña"):
+        campana.presupuesto = 99.99
+
+    with pytest.raises(ValueError, match="El presupuesto mínimo de una campaña"):
+        campana.presupuesto = -50.0
+
+    # Validación de estado contra tupla inmutable ESTADOS_VALIDOS
+    with pytest.raises(ValueError, match="Estado 'Invalido' inválido"):
+        campana.estado = "Invalido"
+
+    # Validación de seguidores mínimos >= 5000
+    with pytest.raises(ValueError, match="El umbral mínimo de creadores"):
+        campana.min_seguidores = 4999
+
+    # Validación de código y campos vacíos
+    with pytest.raises(ValueError, match="El código de campaña es obligatorio"):
+        campana.codigo = ""
+
+    with pytest.raises(ValueError, match="El título de la campaña no puede estar vacío"):
+        campana.titulo = "   "
+
+
+def test_campana_dunder_operators():
+    c1 = Campana("CMP01", "Campaña A", "Gamer", 200.0, 5000, "Activa")
+    c2 = Campana("cmp01", "Campaña A Duplicada", "Gamer", 300.0, 6000, "Borrador")
+    c3 = Campana("CMP02", "Campaña B", "Gamer", 400.0, 5000, "Activa")
+
+    # Sobrescritura de __eq__ (compara código unívoco insensible a mayúsculas)
+    assert c1 == c2
+    assert c1 != c3
+
+    # Sobrescritura de __str__
+    str_c1 = str(c1)
+    assert "[CMP01]" in str_c1
+    assert "Campaña A" in str_c1
+    assert "$200.00 USD" in str_c1
+
+    # Sobrescritura de __add__ (fusión y consolidación presupuestal)
+    fusion = c1 + c3
+    assert isinstance(fusion, Campana)
+    assert fusion.codigo == "CMP01+CMP02"
+    assert fusion.presupuesto == 600.0
+    assert fusion.nicho == "Gamer"
+    assert "Campaña A & Campaña B" in fusion.titulo
+
+
+def test_campana_premium_inheritance_and_method_override():
+    base = Campana("CMP_BASE", "Base Test", "Belleza", 1000.0, 5000, "Activa")
+    premium = CampanaPremium(
+        "CMP_VIP",
+        "VIP Campaña Exclusiva",
+        "Belleza",
+        1000.0,
+        min_seguidores=15000,
+        estado="Activa",
+        soporte_dedicado=True,
+    )
+
+    # Subclase
+    assert isinstance(premium, Campana)
+    assert isinstance(premium, CampanaPremium)
+
+    # Polimorfismo / Sobrescritura de método:
+    # Base = 10% comisión -> 100.0 USD
+    # Premium = 5% comisión -> 50.0 USD
+    assert base.calcular_comision() == 100.0
+    assert premium.calcular_comision() == 50.0
+
+    # Costo total refleja polimórficamente la comisión reducida
+    assert base.calcular_costo_total() == 1100.0
+    assert premium.calcular_costo_total() == 1050.0
+
+    # Sobrescritura de __str__
+    assert "[⭐ PREMIUM]" in str(premium)
+    assert "24/7 VIP" in str(premium)
+
+
+def test_campana_serialization_to_dict_and_from_dict():
+    premium = CampanaPremium(
+        "CMP_SER",
+        "Campaña Serializada",
+        "Tecnología",
+        2500.0,
+        min_seguidores=20000,
+        estado="Pausada",
+    )
+    data = premium.to_dict()
+    assert data["codigo"] == "CMP_SER"
+    assert data["tipo"] == "Premium"
+    assert data["comision"] == 125.0
+    assert data["costo_total"] == 2625.0
+
+    recuperada = CampanaPremium.from_dict(data)
+    assert isinstance(recuperada, CampanaPremium)
+    assert recuperada.codigo == "CMP_SER"
+    assert recuperada.presupuesto == 2500.0
+    assert recuperada.calcular_comision() == 125.0
